@@ -84,11 +84,24 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+# Settings that authorize deletion or weaken a safety check.  They must be
+# typed on the command line for each run and are never read from a file.
+CLI_ONLY_KEYS = ("yes", "force")
+
+
 def _config_value(args: argparse.Namespace, config: dict[str, Any], name: str, default: Any) -> Any:
     value = getattr(args, name, None)
     if value is None or value is False:
+        if name in CLI_ONLY_KEYS:
+            return default
         return config.get(name, default)
     return value
+
+
+def ignored_config_keys(config: dict[str, Any]) -> tuple[str, ...]:
+    """Return destructive keys present in *config* that will be ignored."""
+
+    return tuple(key for key in CLI_ONLY_KEYS if key in config)
 
 
 def _duration(value: str) -> float:
@@ -390,7 +403,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        settings = _effective(args, load_config())
+        config = load_config()
+        ignored = ignored_config_keys(config)
+        if ignored:
+            names = ", ".join(ignored)
+            write_line(
+                sys.stderr,
+                f"Warning: ignoring config setting(s) {names}; destructive options must be passed on the command line.",
+            )
+        settings = _effective(args, config)
         if args.command == "scan":
             return _handle_scan(args, settings)
         if args.command == "clean":

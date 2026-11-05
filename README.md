@@ -320,13 +320,17 @@ min_size = "50MB"
 types = ["node_modules", "venv"]
 exclude = ["archive/**"]
 sort = "age"
-force = false
 no_color = false
 ```
 
 The supported keys correspond to the common flags: `older_than`, `min_size`,
-`types` (or `type`), `exclude`, `sort`, `force`, `no_color`, `quiet`,
-`verbose`, `json`, and `yes`.
+`types` (or `type`), `exclude`, `sort`, `no_color`, `quiet`, `verbose`, and
+`json`.
+
+`yes` and `force` are deliberately **not** read from the configuration file.
+Deleting data or overriding dirty-Git protection must be requested on the
+command line for each run. If either key is present, DevSweep prints a warning
+and ignores it.
 
 ## `.devsweepignore`
 

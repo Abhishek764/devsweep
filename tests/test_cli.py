@@ -25,7 +25,6 @@ def test_config_values_apply_when_cli_options_are_omitted(tmp_path: Path) -> Non
             "older_than": "7d",
             "min_size": "1KB",
             "sort": "path",
-            "force": True,
             "types": ["node_modules"],
             "exclude": ["vendor/**"],
         },
@@ -34,7 +33,6 @@ def test_config_values_apply_when_cli_options_are_omitted(tmp_path: Path) -> Non
     assert settings["older_than"] == 7 * 86400
     assert settings["min_size"] == 1024
     assert settings["sort"] == "path"
-    assert settings["force"] is True
     assert settings["types"] == ("node_modules",)
     assert settings["excludes"] == ("vendor/**",)
 
@@ -117,3 +115,59 @@ def test_update_command_reports_successful_package_manager(
     output = capsys.readouterr().out
     assert "Updating DevSweep" in output
     assert "using uv" in output
+
+
+def test_config_cannot_authorize_deletion_or_force(tmp_path: Path) -> None:
+    args = build_parser().parse_args(["clean", os.fspath(tmp_path)])
+
+    settings = _effective(args, {"yes": True, "force": True})
+
+    assert settings["yes"] is False
+    assert settings["force"] is False
+
+
+def test_config_yes_does_not_delete_project_targets(
+    project: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("devsweep.cli.load_config", lambda: {"yes": True, "force": True})
+
+    assert main(["clean", os.fspath(project), "--older-than", "30d"]) == 0
+
+    captured = capsys.readouterr()
+    assert (project / "node_modules").exists()
+    assert "ignoring config setting(s) yes, force" in captured.err
+    assert "Would delete" in captured.out
+
+
+def test_config_yes_does_not_clear_caches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from devsweep.caches import CacheEntry, CacheSpec
+
+    cache = tmp_path / "pip"
+    cache.mkdir()
+    (cache / "blob").write_bytes(b"x")
+    entry = CacheEntry(CacheSpec("pip", cache, "pip cache purge"), 1)
+    monkeypatch.setattr("devsweep.cli.load_config", lambda: {"yes": True})
+    monkeypatch.setattr("devsweep.cli.existing_caches", lambda **_: (entry,))
+
+    assert main(["caches"]) == 0
+
+    assert (cache / "blob").exists()
+
+
+def test_config_yes_does_not_prune_docker(monkeypatch: pytest.MonkeyPatch) -> None:
+    from devsweep.docker import DockerResult
+
+    calls: list[bool] = []
+
+    def fake_docker(*, yes: bool = False) -> DockerResult:
+        calls.append(yes)
+        return DockerResult("ok", "report")
+
+    monkeypatch.setattr("devsweep.cli.load_config", lambda: {"yes": True})
+    monkeypatch.setattr("devsweep.cli.docker_cleanup", fake_docker)
+
+    assert main(["docker"]) == 0
+
+    assert calls == [False]
