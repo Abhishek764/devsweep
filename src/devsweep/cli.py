@@ -175,7 +175,11 @@ def _target_json(item: Target, root: Path) -> dict[str, Any]:
         "activity": relative_age(item.activity),
         "activity_timestamp": item.activity or None,
         "path": display_path(item.path, root),
+        "absolute_path": os.fspath(item.path),
         "internal_links": item.internal_links,
+        "ecosystem": item.ecosystem,
+        "risk": item.risk,
+        "evidence": list(item.evidence),
     }
 
 
@@ -201,6 +205,7 @@ def _print_scan(result: ScanResult, root: Path, settings: dict[str, Any], colors
         rows = [
             (
                 item.type,
+                item.risk,
                 format_bytes(item.size),
                 item.project_name,
                 relative_age(item.activity),
@@ -210,7 +215,7 @@ def _print_scan(result: ScanResult, root: Path, settings: dict[str, Any], colors
         ]
         if rows:
             write_line(sys.stdout, colors.heading("Reclaimable project folders"))
-            write_line(sys.stdout, render_table(("TYPE", "SIZE", "PROJECT", "LAST ACTIVITY", "PATH"), rows))
+            write_line(sys.stdout, render_table(("TYPE", "RISK", "SIZE", "PROJECT", "LAST ACTIVITY", "PATH"), rows))
             write_line(sys.stdout, f"Total reclaimable: {colors.success(format_bytes(sum(item.size for item in result.items)))}")
         else:
             write_line(sys.stdout, "No reclaimable project folders found.")

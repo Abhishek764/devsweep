@@ -24,7 +24,7 @@ from .platform_utils import (
 )
 from .protect import protected_reason
 from .sizes import SYMLINK_SKIPPED, path_size
-from .targets import TARGET_REGISTRY, TargetSpec, _has_python_marker, marker_matches
+from .targets import TARGET_REGISTRY, TargetSpec, _has_python_marker, evidence_for, marker_matches
 
 
 @dataclass(frozen=True)
@@ -42,6 +42,9 @@ class Target:
     size: int
     activity: float
     internal_links: int = 0
+    ecosystem: str = ""
+    risk: str = ""
+    evidence: tuple[str, ...] = ()
 
     @property
     def age_seconds(self) -> float:
@@ -294,6 +297,9 @@ def scan(
                 size=size,
                 activity=activity,
                 internal_links=links,
+                ecosystem=spec.ecosystem,
+                risk=spec.risk,
+                evidence=evidence_for(spec),
             )
         )
 
