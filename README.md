@@ -138,12 +138,24 @@ drive root, or protected system directories.
 ```bash
 devsweep caches
 devsweep caches --verbose
-devsweep caches --yes
+devsweep caches --tool pip --tool npm --yes
+devsweep caches --all --yes
 devsweep caches --include-maven --include-nuget --json
 ```
 
 Only existing paths from the known-location table below are considered. Cache
-cleanup is also dry-run by default. `--verbose` includes the command normally
+cleanup is also dry-run by default. `--yes` requires either `--tool NAME`
+(repeatable) or `--all`; `caches --yes` alone exits with status 2 and deletes
+nothing. The interactive prompt accepts numbers, ranges such as `1-3,5`, `all`
+or `q`.
+
+Each cache path is validated before it is listed and again right before it is
+deleted. A location is refused when it is relative, is or contains the home
+directory, is a drive root or system directory, does not end with its expected
+fixed components, has a symlinked or junctioned component, or resolves
+elsewhere. Relative `XDG_*`, `LOCALAPPDATA`, `APPDATA` and `TEMP` values are
+ignored. Refused locations are summarized; `--verbose` and JSON (`rejected`)
+show the reasons. `--verbose` includes the command normally
 used by the tool to clear each cache. Maven repositories and NuGet global
 packages are excluded unless their explicit opt-in flags are present because
 they are slow to rebuild.
@@ -271,7 +283,6 @@ usernames are never hardcoded.
 | Cargo registry/git | `~/.cargo/registry/cache`, `~/.cargo/git` | `cargo cache --autoclean` |
 | Gradle | `~/.gradle/caches` | `gradle --stop` then remove selected cache |
 | Go build | `$XDG_CACHE_HOME/go-build` or `~/.cache/go-build` | `go clean -cache` |
-| thumbnails | `~/.cache/thumbnails` | remove selected thumbnail cache |
 | VS Code | `~/.config/Code/Cache` | remove selected VS Code cache |
 | JetBrains | `~/.cache/JetBrains` | remove selected JetBrains cache |
 | Maven, opt-in | `~/.m2/repository` | remove selected Maven repository |
@@ -291,7 +302,6 @@ usernames are never hardcoded.
 | Gradle | `%USERPROFILE%\.gradle\caches` | `gradle --stop` then remove selected cache |
 | Go build | `%LOCALAPPDATA%\go-build` | `go clean -cache` |
 | VS Code | `%APPDATA%\Code\Cache`, `CachedData` | remove selected VS Code cache |
-| JetBrains | `%LOCALAPPDATA%\JetBrains` | remove selected JetBrains cache |
 | NuGet HTTP | `%LOCALAPPDATA%\NuGet\v3-cache` | `dotnet nuget locals http-cache --clear` |
 | NuGet temp | `%TEMP%\NuGetScratch` | `dotnet nuget locals temp --clear` |
 | NuGet packages, opt-in | `%NUGET_PACKAGES%` or `%USERPROFILE%\.nuget\packages` | `dotnet nuget locals global-packages --clear` |

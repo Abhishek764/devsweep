@@ -142,14 +142,14 @@ def test_config_yes_does_not_delete_project_targets(
 def test_config_yes_does_not_clear_caches(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from devsweep.caches import CacheEntry, CacheSpec
+    from devsweep.caches import CacheDiscovery, CacheEntry, CacheSpec
 
     cache = tmp_path / "pip"
     cache.mkdir()
     (cache / "blob").write_bytes(b"x")
     entry = CacheEntry(CacheSpec("pip", cache, "pip cache purge"), 1)
     monkeypatch.setattr("devsweep.cli.load_config", lambda: {"yes": True})
-    monkeypatch.setattr("devsweep.cli.existing_caches", lambda **_: (entry,))
+    monkeypatch.setattr("devsweep.cli.discover_caches", lambda **_: CacheDiscovery((entry,), ()))
 
     assert main(["caches"]) == 0
 

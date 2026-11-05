@@ -11,7 +11,14 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .caches import CacheCleanResult, CacheEntry, clean_caches, existing_caches
+from .caches import (
+    CacheCleanResult,
+    CacheEntry,
+    RejectedCache,
+    clean_caches,
+    discover_caches,
+    select_caches,
+)
 from .cleaner import CleanFailure, CleanResult, CleanSafetyError, clean, parse_selection
 from .config import load_config
 from .docker import docker_cleanup
@@ -70,6 +77,8 @@ def build_parser() -> argparse.ArgumentParser:
     caches_parser = subparsers.add_parser("caches", help="list or clean known global tool caches", description="List known global caches; only existing, explicit locations are considered.")
     caches_parser.add_argument("--include-maven", action="store_true", default=argparse.SUPPRESS, help="include the slow-to-rebuild Maven repository")
     caches_parser.add_argument("--include-nuget", action="store_true", default=argparse.SUPPRESS, help="include the slow-to-rebuild NuGet global packages folder")
+    caches_parser.add_argument("--tool", dest="tools", action="append", default=argparse.SUPPRESS, metavar="NAME", help="only consider this cache tool (e.g. pip, npm); repeatable")
+    caches_parser.add_argument("--all", action="store_true", default=argparse.SUPPRESS, help="with --yes, clear every listed cache")
     _add_common(caches_parser, suppress_defaults=True)
 
     docker_parser = subparsers.add_parser("docker", help="report or prune restricted Docker data", description="Report Docker reclaimable data; never touches volumes or containers.")
@@ -247,7 +256,13 @@ def _print_clean(result, root: Path, settings: dict[str, Any], colors: Colors, d
     write_line(sys.stdout, f"Skipped: {len(result.skipped)}; failures: {len(result.failures)}")
 
 
-def _print_caches(entries: Sequence[CacheEntry], settings: dict[str, Any], colors: Colors, result: CacheCleanResult | None = None) -> None:
+def _print_caches(
+    entries: Sequence[CacheEntry],
+    settings: dict[str, Any],
+    colors: Colors,
+    result: CacheCleanResult | None = None,
+    rejected: Sequence[RejectedCache] = (),
+) -> None:
     if settings["json"]:
         payload: dict[str, Any] = {
             "caches": [
@@ -255,6 +270,10 @@ def _print_caches(entries: Sequence[CacheEntry], settings: dict[str, Any], color
                 for item in entries
             ],
             "total_bytes": sum(item.size for item in entries),
+            "rejected": [
+                {"tool": item.spec.tool, "path": os.fspath(item.spec.path), "reason": item.reason}
+                for item in rejected
+            ],
         }
         if result is not None:
             payload["deleted"] = [os.fspath(item.spec.path) for item in result.deleted]
@@ -262,14 +281,20 @@ def _print_caches(entries: Sequence[CacheEntry], settings: dict[str, Any], color
             payload["failures"] = [{"path": os.fspath(item.path), "reason": item.reason} for item in result.failures]
         write_line(sys.stdout, json_text(payload))
         return
+    if rejected and (settings["verbose"] or not entries):
+        write_line(sys.stdout, colors.warning("Not offered for cleanup (failed path safety checks):"))
+        for item in rejected:
+            write_line(sys.stdout, f"- {item.spec.tool} {os.fspath(item.spec.path)}: {item.reason}")
+    elif rejected:
+        write_line(sys.stdout, colors.warning(f"{len(rejected)} cache location(s) failed path safety checks; use --verbose for details."))
     if not entries:
         write_line(sys.stdout, "No known global caches were found.")
         return
     rows = []
-    for item in entries:
+    for number, item in enumerate(entries, start=1):
         command = item.spec.clear_command if settings["verbose"] else ""
-        rows.append((item.spec.tool, format_bytes(item.size), os.fspath(item.spec.path), command))
-    headers = ("TOOL", "SIZE", "PATH", "CLEAR COMMAND" if settings["verbose"] else "")
+        rows.append((str(number), item.spec.tool, format_bytes(item.size), os.fspath(item.spec.path), command))
+    headers = ("#", "TOOL", "SIZE", "PATH", "CLEAR COMMAND" if settings["verbose"] else "")
     write_line(sys.stdout, render_table(headers, rows))
     write_line(sys.stdout, f"Total cache space: {format_bytes(sum(item.size for item in entries))}")
     if result is not None:
@@ -348,25 +373,38 @@ def clean_result_placeholder(scan_result: ScanResult):
 
 
 def _handle_caches(args: argparse.Namespace, settings: dict[str, Any]) -> int:
-    entries = existing_caches(include_maven=getattr(args, "include_maven", False), include_nuget=getattr(args, "include_nuget", False))
+    tools = tuple(getattr(args, "tools", None) or ())
+    select_all = bool(getattr(args, "all", False))
+    if settings["yes"] and not tools and not select_all:
+        write_line(sys.stderr, "Error: caches --yes needs --tool NAME (repeatable) or --all; nothing was deleted.")
+        return 2
+    discovery = discover_caches(include_maven=getattr(args, "include_maven", False), include_nuget=getattr(args, "include_nuget", False))
+    entries = discovery.entries
+    if tools:
+        entries = select_caches(entries, tools)
     colors = Colors(sys.stdout, settings["no_color"])
     if not entries:
-        _print_caches(entries, settings, colors)
+        _print_caches(entries, settings, colors, rejected=discovery.rejected)
         return 0
+    selected = entries
     interactive = False
     if not settings["yes"] and not settings["json"] and not settings["quiet"] and getattr(sys.stdin, "isatty", lambda: False)() and getattr(sys.stdout, "isatty", lambda: False)():
-        _print_caches(entries, settings, colors)
-        try:
-            write_line(sys.stdout, "Clear all listed caches? [y/N] ")
-            answer = input().strip().lower()
-        except KeyboardInterrupt:
-            raise
-        if answer not in ("y", "yes"):
+        _print_caches(entries, settings, colors, rejected=discovery.rejected)
+        while True:
+            write_line(sys.stdout, "Select caches to clear (all, numbers, ranges like 1-3,5, or q): ")
+            answer = input().strip()
+            try:
+                indexes = parse_selection(answer, len(entries))
+                break
+            except ValueError as exc:
+                write_line(sys.stderr, f"Invalid selection: {exc}")
+        if not indexes:
             return 0
+        selected = tuple(entries[index] for index in indexes)
         interactive = True
     perform = bool(settings["yes"] or interactive)
-    result = clean_caches(entries, yes=perform)
-    _print_caches(entries, settings, colors, result if perform else None)
+    result = clean_caches(selected, yes=perform)
+    _print_caches(selected if perform else entries, settings, colors, result if perform else None, rejected=() if interactive else discovery.rejected)
     return 1 if result.failures else 0
 
 
