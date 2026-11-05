@@ -15,6 +15,7 @@ from typing import Callable
 from .git import git_activity_paths, repository_status
 from .ignore import load_devsweep_patterns, matches
 from .platform_utils import (
+    device_id,
     error_text,
     is_reparse_point,
     is_symlink_or_reparse,
@@ -143,9 +144,14 @@ def project_activity(project: Path) -> float:
 
 
 def _walk_candidates(
-    root: Path, patterns: tuple[str, ...], result: ScanResult
+    root: Path,
+    patterns: tuple[str, ...],
+    result: ScanResult,
+    *,
+    cross_filesystems: bool = False,
 ) -> list[tuple[TargetSpec, Path, Path]]:
     candidates: list[tuple[TargetSpec, Path, Path]] = []
+    root_device = None if cross_filesystems else device_id(root)
     stack = [root]
     while stack:
         current = stack.pop()
@@ -164,6 +170,16 @@ def _walk_candidates(
                             continue
                         if entry.name == ".git":
                             continue
+                        if not cross_filesystems:
+                            child_device = device_id(child)
+                            if child_device is None or child_device != root_device:
+                                reason = (
+                                    "filesystem device could not be read"
+                                    if child_device is None
+                                    else "different filesystem (mount point); use --cross-filesystems"
+                                )
+                                result.skipped.append(Skipped(child, reason))
+                                continue
                         spec = _candidate_spec(child, current)
                         if spec is not None:
                             candidates.append((spec, child, _project_root(child, current, root, spec)))
@@ -187,6 +203,7 @@ def scan(
     excludes: Iterable[str] = (),
     force: bool = False,
     sort: str = "size",
+    cross_filesystems: bool = False,
     now: float | None = None,
     progress: Callable[[int], None] | None = None,
     progress_start: Callable[[int], None] | None = None,
@@ -211,7 +228,7 @@ def scan(
         return result
 
     patterns = load_devsweep_patterns(scan_root, excludes)
-    candidates = _walk_candidates(scan_root, patterns, result)
+    candidates = _walk_candidates(scan_root, patterns, result, cross_filesystems=cross_filesystems)
     if candidates and progress_start:
         progress_start(len(candidates))
     selected_types = set(types)

@@ -154,3 +154,46 @@ def test_unprotected_target_is_still_cleaned(tmp_path: Path) -> None:
     assert items
     assert clean(tmp_path, items, yes=True).deleted
     assert not target.exists()
+
+
+# --- filesystem boundary (ADR 0004) ---------------------------------------
+
+
+def _fake_devices(mounted: Path):
+    from devsweep.platform_utils import path_key
+
+    mounted_key = path_key(mounted)
+
+    def device(path) -> int:
+        key = path_key(path)
+        return 2 if key == mounted_key or key.startswith(mounted_key + os.sep) else 1
+
+    return device
+
+
+def test_scan_does_not_descend_into_another_filesystem(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    mounted = tmp_path / "mnt"
+    mounted.mkdir()
+    _old_node_project(mounted)
+    monkeypatch.setattr("devsweep.scanner.device_id", _fake_devices(mounted))
+
+    result = scan(tmp_path)
+    assert not result.items
+    assert any("different filesystem" in item.reason for item in result.skipped)
+
+    crossed = scan(tmp_path, cross_filesystems=True)
+    assert [item.path for item in crossed.items] == [mounted / "node_modules"]
+
+
+def test_clean_refuses_target_on_another_filesystem(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from devsweep.cleaner import clean
+
+    target = _old_node_project(tmp_path)
+    monkeypatch.setattr("devsweep.cleaner.device_id", _fake_devices(target))
+
+    result = clean(tmp_path, [_target_for(target, tmp_path)], yes=True)
+    assert result.skipped and "different filesystem" in result.skipped[0].reason
+    assert target.exists()
+
+    allowed = clean(tmp_path, [_target_for(target, tmp_path)], yes=True, cross_filesystems=True)
+    assert allowed.deleted

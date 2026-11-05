@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .platform_utils import (
+    device_id,
     is_dangerous_root,
     is_strict_descendant,
     is_symlink_or_reparse,
@@ -94,7 +95,7 @@ def _is_current_target(item: Target) -> bool:
         return False
 
 
-def _safe_target(root: Path, item: Target) -> tuple[bool, str]:
+def _safe_target(root: Path, item: Target, *, cross_filesystems: bool = False) -> tuple[bool, str]:
     try:
         if not os.path.lexists(item.path):
             return False, "target disappeared"
@@ -111,6 +112,10 @@ def _safe_target(root: Path, item: Target) -> tuple[bool, str]:
             return False, f"protected: {protected}"
         if not is_strict_descendant(root, item.path):
             return False, "target is outside the scan root"
+        if not cross_filesystems:
+            root_device = device_id(root)
+            if root_device is None or device_id(item.path) != root_device:
+                return False, "target is on a different filesystem than the scan root"
     except OSError as exc:
         return False, str(exc) or exc.__class__.__name__
     return True, ""
@@ -123,6 +128,7 @@ def clean(
     yes: bool = False,
     selection: str | Iterable[int] | None = None,
     allow_dangerous: bool = False,
+    cross_filesystems: bool = False,
 ) -> CleanResult:
     """Plan or delete scanned items.
 
@@ -157,7 +163,7 @@ def clean(
         if index not in selected:
             result.planned.append(item)
             continue
-        safe, reason = _safe_target(scan_root, item)
+        safe, reason = _safe_target(scan_root, item, cross_filesystems=cross_filesystems)
         if not safe:
             if "disappeared" in reason:
                 result.skipped.append(CleanFailure(item.path, "already gone, skipped"))
@@ -170,7 +176,7 @@ def clean(
         except OSError:
             result.skipped.append(CleanFailure(item.path, "already gone, skipped"))
             continue
-        safe, reason = _safe_target(scan_root, item)
+        safe, reason = _safe_target(scan_root, item, cross_filesystems=cross_filesystems)
         try:
             current_identity = item.path.lstat() if safe else None
         except OSError:

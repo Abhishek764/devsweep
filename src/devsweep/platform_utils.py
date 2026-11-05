@@ -74,6 +74,15 @@ def is_symlink_or_reparse(path: Path) -> bool:
         return True
 
 
+def device_id(path: Path | str) -> int | None:
+    """Return the filesystem device of *path* without following links."""
+
+    try:
+        return os.stat(to_extended_path(path), follow_symlinks=False).st_dev
+    except (OSError, ValueError):
+        return None
+
+
 def path_key(path: Path | str) -> str:
     """Normalize a path for containment comparisons (case-insensitive on Windows)."""
 

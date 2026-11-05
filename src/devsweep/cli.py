@@ -66,12 +66,14 @@ def build_parser() -> argparse.ArgumentParser:
     scan_parser = subparsers.add_parser("scan", help="find reclaimable project folders", description="Find marked project folders without deleting anything.")
     scan_parser.add_argument("path", nargs="?", default=".", help="project root (default: current directory)")
     scan_parser.add_argument("--sort", choices=("size", "age", "path"), default=None, help="sort results (default: size descending)")
+    scan_parser.add_argument("--cross-filesystems", action="store_true", default=argparse.SUPPRESS, help="descend into other filesystems and mount points below the root")
     _add_common(scan_parser, suppress_defaults=True)
 
     clean_parser = subparsers.add_parser("clean", help="preview or remove project folders", description="Preview deletions by default; use --yes or the interactive prompt to remove them.")
     clean_parser.add_argument("path", nargs="?", default=".", help="project root (default: current directory)")
     clean_parser.add_argument("--i-know-what-i-am-doing", action="store_true", default=argparse.SUPPRESS, help="allow dangerous roots such as HOME or /")
     clean_parser.add_argument("--sort", choices=("size", "age", "path"), default=None, help="sort results (default: size descending)")
+    clean_parser.add_argument("--cross-filesystems", action="store_true", default=argparse.SUPPRESS, help="descend into other filesystems and mount points below the root")
     _add_common(clean_parser, suppress_defaults=True)
 
     caches_parser = subparsers.add_parser("caches", help="list or clean known global tool caches", description="List known global caches; only existing, explicit locations are considered.")
@@ -307,7 +309,7 @@ def _handle_scan(args: argparse.Namespace, settings: dict[str, Any]) -> int:
     root = Path(args.path).expanduser()
     progress, progress_start, active = _scan_progress(settings)
     try:
-        result = scan(root, older_than=settings["older_than"], min_size=settings["min_size"], types=settings["types"], excludes=settings["excludes"], force=settings["force"], sort=settings["sort"], progress=progress, progress_start=progress_start)
+        result = scan(root, older_than=settings["older_than"], min_size=settings["min_size"], types=settings["types"], excludes=settings["excludes"], force=settings["force"], sort=settings["sort"], cross_filesystems=getattr(args, "cross_filesystems", False), progress=progress, progress_start=progress_start)
     finally:
         if active:
             clear_progress(sys.stderr)
@@ -325,7 +327,7 @@ def _handle_clean(args: argparse.Namespace, settings: dict[str, Any]) -> int:
         return 2
     progress, progress_start, active = _scan_progress(settings)
     try:
-        scan_result = scan(root, older_than=settings["older_than"], min_size=settings["min_size"], types=settings["types"], excludes=settings["excludes"], force=settings["force"], sort=settings["sort"], progress=progress, progress_start=progress_start)
+        scan_result = scan(root, older_than=settings["older_than"], min_size=settings["min_size"], types=settings["types"], excludes=settings["excludes"], force=settings["force"], sort=settings["sort"], cross_filesystems=getattr(args, "cross_filesystems", False), progress=progress, progress_start=progress_start)
     finally:
         if active:
             clear_progress(sys.stderr)
@@ -341,7 +343,7 @@ def _handle_clean(args: argparse.Namespace, settings: dict[str, Any]) -> int:
         return 0
 
     # Always show the exact plan before asking for confirmation.
-    planned_result = clean(root, scan_result.items, allow_dangerous=allow_dangerous)
+    planned_result = clean(root, scan_result.items, allow_dangerous=allow_dangerous, cross_filesystems=getattr(args, "cross_filesystems", False))
     if not settings["json"] or not settings["yes"]:
         _print_clean(planned_result, root, settings, colors, True)
     selection: str | None = None
@@ -357,7 +359,7 @@ def _handle_clean(args: argparse.Namespace, settings: dict[str, Any]) -> int:
     if not settings["yes"] and selection is None:
         return 0
     try:
-        result = clean(root, scan_result.items, yes=settings["yes"], selection=selection, allow_dangerous=allow_dangerous)
+        result = clean(root, scan_result.items, yes=settings["yes"], selection=selection, allow_dangerous=allow_dangerous, cross_filesystems=getattr(args, "cross_filesystems", False))
     except CleanSafetyError as exc:
         write_line(sys.stderr, f"Error: {exc}")
         return 2

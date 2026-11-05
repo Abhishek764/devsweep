@@ -133,6 +133,12 @@ symlink, path-containment, dangerous-root, or deletion revalidation checks.
 `--i-know-what-i-am-doing` is required when cleaning `/`, a home directory, a
 drive root, or protected system directories.
 
+Scans and cleanups stay on the scan root's filesystem: directories on another
+device (mount points, external or network drives) are skipped and reported.
+Pass `--cross-filesystems` to `scan` or `clean` to include them. Targets that
+contain a `.git` entry, the active Python environment, or the current working
+directory are never removed and are reported as protected.
+
 ### Global caches
 
 ```bash
