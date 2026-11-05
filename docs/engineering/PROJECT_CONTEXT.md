@@ -1,10 +1,10 @@
 # DevSweep project context
 
-Last reviewed: 2026-10-30. Treat GitHub for live issue/PR state and `pyproject.toml` for package metadata.
+Last reviewed: 2026-11-05. Treat GitHub for live issue/PR state and `pyproject.toml` for package metadata.
 
 ## Product and users
 
-DevSweep is an alpha Python CLI that discovers explicitly recognized developer-generated directories and offers a dry-run-first cleanup workflow. Its users are individual developers and build/CI maintainers who need to understand what will be removed and why. It is not a generic recursive “delete cache/build/temp” tool.
+DevSweep is an alpha Python CLI that discovers explicitly recognized developer-generated directories and offers a dry-run-first cleanup workflow. Its users are individual developers and build/CI maintainers who need to understand what will be removed and why. It is not a generic recursive “delete cache/build/temp” tool. The long-term direction is a safety-first developer storage intelligence and cleanup platform: discover, explain, plan, then clean. See [ASSESSMENT.md](ASSESSMENT.md) and [ROADMAP.md](ROADMAP.md).
 
 ## Current behavior
 
@@ -19,12 +19,14 @@ DevSweep is an alpha Python CLI that discovers explicitly recognized developer-g
 2. Do not follow symlinks or Windows reparse points during discovery or deletion.
 3. Keep cleanup strictly inside the requested scan root and reject dangerous roots.
 4. Skip dirty projects by default and fail closed when Git status is unknown. `--force` does not bypass unknown status or path/marker checks.
-5. Use dry-run by default; require explicit user selection for destructive actions.
-6. Keep failure reasons visible and do not overstate reclaimed bytes or atomic race protection.
+5. Use dry-run by default; require explicit user selection for destructive actions. Destructive authorization comes only from the command line, never from configuration (ADR 0002).
+6. Never remove targets containing `.git`, the active Python environment, or the current directory; stay on the scan root's filesystem by default (ADR 0004).
+7. Validate global cache paths before listing and before deletion; `caches --yes` needs `--tool` or `--all` (ADR 0003).
+8. Keep failure reasons visible and do not overstate reclaimed bytes or atomic race protection.
 
 ## Support and distribution
 
-`pyproject.toml` declares Python ≥3.9, Linux and Windows, a setuptools `src` layout, and the `devsweep` console entry point. CI is configured for Ubuntu and Windows on Python 3.9, 3.11, and 3.13. macOS is not currently an explicit support target. Pip/uv installation is intended but registry availability and clean-environment installs have not been verified in this review. There is no npm launcher.
+`pyproject.toml` declares Python ≥3.9, Linux and Windows, a setuptools `src` layout, and the `devsweep` console entry point. CI is configured for Ubuntu and Windows on Python 3.9, 3.11, and 3.13. macOS is not currently an explicit support target. Pip/uv installation is intended but registry availability and clean-environment installs have not been verified in this review. There is no npm launcher. The PyPI `devsweep` project (0.2.0) belongs to the maintainer (ADR 0005); the local version is 0.1.0, so the next release must be newer than 0.2.0.
 
 ## Architecture and priorities
 

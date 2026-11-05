@@ -1,33 +1,58 @@
 # Roadmap
 
-Updated 2026-10-30 from the current code review and live GitHub issue search. This is a local planning index; GitHub remains authoritative for issue state.
+Updated 2026-11-05 from [ASSESSMENT.md](ASSESSMENT.md). GitHub is authoritative for issue state. Each milestone is a set of small, independently verifiable stages. Nothing is pushed, merged, published or released without maintainer approval.
 
-## P0 — data-loss and safety
+## M1 — Safety hardening (implemented on `feat/m1-safety-hardening`, not merged)
 
-1. **#8 — Narrow global cache targets.** Windows broad JetBrains path removed locally; review remaining cache paths and exact consequences before declaring resolved. Acceptance: fixture-proven paths, no parent/sibling deletion, platform review.
-2. **#10 — Protected database/persistent data.** Add an explicit protection policy before cleanup plans can include recognized database/persistence fixtures. Dependency: define a conservative scope with maintainers.
-3. **#11 — Replacement/symlink race.** Minimize race and add adversarial fixtures; document residual OS limitations.
-4. **#12 — Global-cache confirmation.** Verify command confirmation semantics and risk messaging for each destructive cache.
-5. **#13 — Root/mount/traversal limits.** Inspect mount boundary behavior and ensure dangerous roots stay refused.
-6. **#4/#6/#7 — Git and activity.** Implemented locally with regression coverage; re-check issue status and remote CI before closure.
+| Stage | Change | Record |
+|---|---|---|
+| 1 | `yes`/`force` are command-line only | ADR 0002 |
+| 2 | Global cache path validation; `--tool`/`--all`; numbered prompt; thumbnails removed | ADR 0003 (#8, #12, #39 partial) |
+| 3 | Protected targets: nested `.git`, active Python env, current directory | #10 partial |
+| 4 | Stay on the root's filesystem; `--cross-filesystems` | ADR 0004 (#13) |
+| 5 | Links inside targets counted, not listed as skipped | #18 |
+| 6 | Windows junction fallback in tests (skips 11 → 4); fixed symlinked cache base | ADR 0003 |
 
-## P1 — correctness and compatibility
+**Before merge:** Ubuntu + Windows CI green on the branch; maintainer review of the breaking changes in `CHANGELOG.md`.
 
-7. **#5 — Enclosing Git repository detection.** Confirm nested workspace/worktree behavior and add status caching only with tests.
-8. **#9 — Windows extended paths.** PR #45 is closed; the audit reports fix and CI coverage, but issue remains open in current issue search. Reproduce/verify current tests and update issue externally only with authorization.
-9. **#14 — configuration.** Core precedence and empty XDG fallback fixed locally; verify reported README type naming and remote status.
-10. **#15 — ignore patterns.** Root-level `**/dist` and nested pattern regression fixed locally; full Git-ignore behavior remains unimplemented.
-11. **#16–#19, #21–#23 — project association, CLI, cleanup, Docker.** Verify each report against implementation before changing behavior.
-12. **#27 — package naming blocker.** PyPI currently has an unrelated `devsweep` 0.2.0 project. Choose a distinct distribution and import name before any registry install instructions or publication.
-13. **#28–#32 — Python support, CI and install.** Reconcile compatibility claims, add local wheel/sdist/install validation (wheel install succeeded on Windows); CI workflow permissions are narrowed, but action SHA pinning remains.
+## M2 — Evidence, risk tiers and an explicit plan
 
-## P2 — measured performance, usability, and features
+- `TargetSpec` gains `ecosystem`, `risk` (`safe`, `review`, `expensive`, `protected`) and a regeneration note; `Target` gains `evidence` (which markers matched).
+- `CleanPlan`: selected targets with a fingerprint (path, type, device/inode, size, marker evidence). `devsweep plan --out plan.json` and `devsweep clean --plan plan.json` revalidate every item and refuse stale entries.
+- JSON `schema_version`; documented exit codes (#19, #37).
+- `docker` dry run lists exact prune commands and consequences (#23).
+- **Acceptance:** a plan file never authorizes deletion of anything whose fingerprint changed; tests for each staleness case.
 
-14. **#24–#26 — repeated work, filter ordering, progress/cancel.** Profile representative synthetic trees before optimization.
-15. **#33–#43 — macOS, UX, new targets, trash, JSON, sizing, typing.** Defer broad features until safety, compatibility, and packaging baseline are complete; keep each feature tied to evidence and regression fixtures.
+## M3 — Measured scan performance
 
-## Release readiness
+- Synthetic workspace generator (repos × targets × files) and a benchmark script; record baseline numbers first.
+- Cache Git status and project activity per project (#24); filter by type/size before sizing where semantics allow (#25); cooperative cancellation (#26).
+- **Acceptance:** before/after numbers in CHANGELOG_ENGINEERING; no claims without them.
 
-- Validate supported Python/platform matrix, build artifacts, install outside repository, verify `devsweep --help`, and check registry availability.
-- npm remains exploratory; do not add a second cleanup implementation.
-- Do not publish or create releases without explicit approval.
+## M4 — Packaging and release
+
+- Single version source; next version > 0.2.0 (ADR 0005); reconcile PyPI 0.2.0.
+- Release gated on tests (Linux, Windows, macOS), `twine check`, installed-wheel smoke test; SHA-pinned actions; PyPI trusted publishing (approval required).
+- `update` installs released versions from PyPI instead of `main`.
+- Verify `pip install devsweep` and `uv tool install devsweep` in clean environments.
+- npm: ADR on a thin launcher (Python discovery, `pipx`/`uv` bootstrap, argument forwarding) versus documenting `uvx devsweep`. No second cleanup engine.
+
+## M5 — Reporting and history
+
+- Breakdown by ecosystem and project; largest candidates; measured reclaimed space (`shutil.disk_usage` delta) next to logical bytes.
+- Optional local history of operations, storing as little path information as possible.
+
+## M6 — Ecosystem expansion
+
+- Prefer official interfaces for caches (`npm cache clean`, `pip cache purge`, `uv cache clean`, `go clean -cache`) where present.
+- New targets only with marker evidence, a risk tier and fixtures (#35); macOS cache paths (#33).
+
+## Later
+
+Interactive TUI, move-to-trash with recovery log (#36), GUI after the scan/plan APIs are stable, editor/CI integrations only for demonstrated problems.
+
+## Still open from earlier P0/P1 lists
+
+- #11 deletion race: fd-relative deletion (`os.open` + `dir_fd`) on POSIX and handle-based checks on Windows need their own ADR.
+- #10 remainder: database/persistent-data content detection.
+- #9, #14, #15–#17, #19–#23, #28–#32: verify individually before changing behavior.

@@ -1,5 +1,7 @@
 # Issue and PR tracker
 
+> 2026-11-05: local assessments updated for Milestone 1 (branch `feat/m1-safety-hardening`, not pushed). Remote issue state was not re-queried or changed.
+
 Last checked: 2026-10-30 via connected GitHub issue search and issue/PR fetch. GitHub is authoritative. Search returned open issues #4–#43 (40 issues). The connector did not return issue timestamps/assignees/labels reliably for search results; no assignment or reproducibility is inferred. Bodies commonly label findings as proposed or requiring verification. Titles and issue links are indexed below; linked reports are not treated as confirmed bugs unless independently reproduced here.
 
 ## Open issues
@@ -10,17 +12,17 @@ Last checked: 2026-10-30 via connected GitHub issue search and issue/PR fetch. G
 | [#5](https://github.com/Abhishek764/devsweep/issues/5) | Detect the enclosing Git repository when scanning nested directories | Confirmed: checking only `<project>/.git` missed a parent repo; status now searches ancestors and uses Git from the nested project. Added dirty-parent-repository scan regression. |
 | [#6](https://github.com/Abhishek764/devsweep/issues/6) | Make Git status checks read-only | Added `--no-optional-locks`; focused argument regression added. Full metadata-side-effect behavior not independently measured. |
 | [#7](https://github.com/Abhishek764/devsweep/issues/7) | Do not ignore real source folders when calculating project activity | Confirmed gap; fixed to skip only marker-confirmed targets; regression added for `bin/cli.js`. |
-| [#8](https://github.com/Abhishek764/devsweep/issues/8) | Narrow global cache targets and protect locally installed artifacts | Confirmed broad Windows JetBrains target removed; remaining cache policies require review. |
+| [#8](https://github.com/Abhishek764/devsweep/issues/8) | Narrow global cache targets and protect locally installed artifacts | Broad Windows JetBrains path removed (ADR 0001); M1 adds path validation for every cache and drops thumbnails (ADR 0003). Content-level verification remains. |
 | [#9](https://github.com/Abhishek764/devsweep/issues/9) | Verify Windows extended-path handling for exclusions and root containment | PR #45 reports fix; PR now closed. Current issue search still lists issue open; remote CI not checked this turn. |
-| [#10](https://github.com/Abhishek764/devsweep/issues/10) | Add an explicit protected-path policy for databases and persistent data | Not implemented/verified; high priority safety work. |
+| [#10](https://github.com/Abhishek764/devsweep/issues/10) | Add an explicit protected-path policy for databases and persistent data | Partial (M1): nested `.git`, active Python environment and current directory are protected. Database/persistent-data content detection remains open. |
 | [#11](https://github.com/Abhishek764/devsweep/issues/11) | Harden deletion against path replacement and symlink races | Cleaner revalidates but residual path race is documented; unresolved. |
-| [#12](https://github.com/Abhishek764/devsweep/issues/12) | Require confirmation for destructive global cache operations | Not independently audited; high priority. |
-| [#13](https://github.com/Abhishek764/devsweep/issues/13) | Add safe root, mount, and traversal limits | Not independently audited; high priority. |
+| [#12](https://github.com/Abhishek764/devsweep/issues/12) | Require confirmation for destructive global cache operations | Addressed locally (M1): `caches --yes` needs `--tool`/`--all`; numbered prompt; config cannot authorize deletion (ADR 0002/0003). |
+| [#13](https://github.com/Abhishek764/devsweep/issues/13) | Add safe root, mount, and traversal limits | Addressed locally (M1): scan/clean stay on the root's filesystem; `--cross-filesystems` opt-in (ADR 0004). Dangerous-root refusal unchanged. |
 | [#14](https://github.com/Abhishek764/devsweep/issues/14) | Load configuration values correctly and safely | Confirmed: omitted CLI options ignored config values; fixed precedence and empty XDG fallback locally with regressions. Remaining issue details (README type naming) still need review. |
 | [#15](https://github.com/Abhishek764/devsweep/issues/15) | Implement correct Gitignore-style matching | Confirmed narrow edge: `**/dist` did not match root-level `dist`; fixed and tested root/nested patterns. Full Git-ignore semantics and nested ignore files remain outside current implementation. |
 | [#16](https://github.com/Abhishek764/devsweep/issues/16) | Keep Python cache project detection scoped to the correct project | Reproduced and fixed locally: Python caches now keep the nearest Python marker as their project for age and display; repository status still searches enclosing Git repositories. Added sibling activity regression. |
 | [#17](https://github.com/Abhishek764/devsweep/issues/17) | Handle read-only files and permission failures accurately on every OS | Not independently verified across OS. |
-| [#18](https://github.com/Abhishek764/devsweep/issues/18) | Avoid reporting every internal symlink as a skipped target | Not independently reproduced this turn. |
+| [#18](https://github.com/Abhishek764/devsweep/issues/18) | Avoid reporting every internal symlink as a skipped target | Confirmed and fixed locally (M1): links inside targets are counted (`internal_links`), not listed as skipped. |
 | [#19](https://github.com/Abhishek764/devsweep/issues/19) | Validate CLI inputs and return useful exit codes | Not independently audited. |
 | [#20](https://github.com/Abhishek764/devsweep/issues/20) | Number cleanup candidates in interactive selection | Not independently audited. |
 | [#21](https://github.com/Abhishek764/devsweep/issues/21) | Report accurate reclaimed space after cleanup | Not independently audited; logical and physically freed bytes can differ. |
@@ -29,7 +31,7 @@ Last checked: 2026-10-30 via connected GitHub issue search and issue/PR fetch. G
 | [#24](https://github.com/Abhishek764/devsweep/issues/24) | Cache Git status and project activity per project | Performance claim unmeasured; defer pending profile. |
 | [#25](https://github.com/Abhishek764/devsweep/issues/25) | Apply target and metadata filters before expensive directory sizing | Inspect scan cost and type-filter semantics; no benchmark yet. |
 | [#26](https://github.com/Abhishek764/devsweep/issues/26) | Add scan progress and cancellation for large workspaces | Determinate terminal progress bar added for candidate sizing; cancellation remains limited to existing interrupt handling and needs separate audit. |
-| [#27](https://github.com/Abhishek764/devsweep/issues/27) | Resolve the PyPI distribution name and import-package collision | Confirmed blocker: PyPI JSON endpoint returns an existing `devsweep` 0.2.0 distribution with a different summary and no project URLs. Do not publish under this name; choose a non-colliding distribution/import name before release. |
+| [#27](https://github.com/Abhishek764/devsweep/issues/27) | Resolve the PyPI distribution name and import-package collision | Superseded (ADR 0005): maintainer states PyPI `devsweep` 0.2.0 is theirs. Next release must be > 0.2.0; verify ownership and 0.2.0 contents first. |
 | [#28](https://github.com/Abhishek764/devsweep/issues/28) | Modernize Python support and configuration compatibility | Metadata says Python ≥3.9; support changes require explicit compatibility audit. |
 | [#29](https://github.com/Abhishek764/devsweep/issues/29) | Expand platform and Python-version coverage | Current CI: Ubuntu/Windows × 3.9/3.11/3.13; no macOS. |
 | [#30](https://github.com/Abhishek764/devsweep/issues/30) | Harden GitHub Actions permissions and dependencies | CI now has workflow-level `contents: read`; release job keeps scoped `contents: write`. Action tags remain major-version references and are not SHA-pinned. |
@@ -40,8 +42,8 @@ Last checked: 2026-10-30 via connected GitHub issue search and issue/PR fetch. G
 | [#35](https://github.com/Abhishek764/devsweep/issues/35) | Add more ecosystem targets with strict marker evidence | Feature request; defer pending each target's safety evidence. |
 | [#36](https://github.com/Abhishek764/devsweep/issues/36) | Add optional move-to-trash cleanup and recovery log | Feature request; platform/dependency trade-offs unassessed. |
 | [#37](https://github.com/Abhishek764/devsweep/issues/37) | Add CI-friendly failure and machine-readable absolute paths | Feature request; JSON schema/exit contracts need design. |
-| [#38](https://github.com/Abhishek764/devsweep/issues/38) | Correct size accounting for hard links and allocated disk blocks | Known limitation; defer until expected semantics are defined. |
-| [#39](https://github.com/Abhishek764/devsweep/issues/39) | Add selective cache cleanup and active-process safeguards | Feature request; existing selection and race safety require audit. |
+| [#38](https://github.com/Abhishek764/devsweep/issues/38) | Correct size accounting for hard links and allocated disk blocks | Hard links within a target counted once (PR #47). Cross-target sharing and allocated-block reporting remain. |
+| [#39](https://github.com/Abhishek764/devsweep/issues/39) | Add selective cache cleanup and active-process safeguards | Partial (M1): per-tool selection (`--tool`, numbered prompt). Active-process safeguards remain. |
 | [#40](https://github.com/Abhishek764/devsweep/issues/40) | Improve size and duration parsing | Feature request; inspect parser before scope. |
 | [#41](https://github.com/Abhishek764/devsweep/issues/41) | Document safety guarantees, limitations, and risk tiers | Partly addressed in engineering records; user-facing README work remains. |
 | [#42](https://github.com/Abhishek764/devsweep/issues/42) | Add a destructive-operation safety regression suite | Current suite has safety tests; requested matrix/property tests are not complete. |
