@@ -12,13 +12,14 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Callable
 
-from .git import git_activity_paths, repository_status
+from .git import git_activity_paths, repository_root, repository_status
 from .ignore import load_devsweep_patterns, matches
 from .platform_utils import (
     device_id,
     error_text,
     is_reparse_point,
     is_symlink_or_reparse,
+    path_key,
     to_extended_path,
     to_public_path,
 )
@@ -49,6 +50,10 @@ class Target:
     @property
     def age_seconds(self) -> float:
         return max(0.0, time.time() - self.activity) if self.activity else float("inf")
+
+
+class ScanCancelled(Exception):
+    """Raised when the caller's cancel event is set during a scan."""
 
 
 @dataclass
@@ -153,11 +158,14 @@ def _walk_candidates(
     result: ScanResult,
     *,
     cross_filesystems: bool = False,
+    cancel: threading.Event | None = None,
 ) -> list[tuple[TargetSpec, Path, Path]]:
     candidates: list[tuple[TargetSpec, Path, Path]] = []
     root_device = None if cross_filesystems else device_id(root)
     stack = [root]
     while stack:
+        if cancel is not None and cancel.is_set():
+            raise ScanCancelled
         current = stack.pop()
         try:
             with os.scandir(to_extended_path(current)) as entries:
@@ -211,8 +219,14 @@ def scan(
     now: float | None = None,
     progress: Callable[[int], None] | None = None,
     progress_start: Callable[[int], None] | None = None,
+    cancel: threading.Event | None = None,
 ) -> ScanResult:
-    """Scan *root* while applying all conservative detection rules."""
+    """Scan *root* while applying all conservative detection rules.
+
+    Setting *cancel* stops the scan at the next directory or sized target and
+    raises :class:`ScanCancelled`.  Scanning never modifies the filesystem,
+    so a cancelled scan leaves nothing half-done.
+    """
 
     scan_root = Path(root).expanduser()
     result = ScanResult()
@@ -232,10 +246,14 @@ def scan(
         return result
 
     patterns = load_devsweep_patterns(scan_root, excludes)
-    candidates = _walk_candidates(scan_root, patterns, result, cross_filesystems=cross_filesystems)
+    candidates = _walk_candidates(scan_root, patterns, result, cross_filesystems=cross_filesystems, cancel=cancel)
+    selected_types = set(types)
+    if selected_types:
+        # The type filter does not depend on size, so apply it before the
+        # expensive sizing step (#25).
+        candidates = [candidate for candidate in candidates if candidate[0].type in selected_types]
     if candidates and progress_start:
         progress_start(len(candidates))
-    selected_types = set(types)
     threshold = _duration_seconds(older_than)
     current_time = time.time() if now is None else now
     lock = threading.Lock()
@@ -261,29 +279,49 @@ def scan(
     workers = min(32, max(1, len(candidates)))
     sized: list[tuple[tuple[TargetSpec, Path, Path], int, int]] = []
     if candidates:
-        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="devsweep-size") as pool:
+        pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="devsweep-size")
+        try:
             for value in pool.map(size_one, candidates):
+                if cancel is not None and cancel.is_set():
+                    raise ScanCancelled
                 sized.append(value)
                 if progress:
                     progress(len(sized))
+        finally:
+            pool.shutdown(wait=True, cancel_futures=True)
+
+    # Git status covers a whole repository and activity a whole project, so
+    # compute each once per scan rather than once per target (#24).
+    status_cache: dict[str, str] = {}
+    activity_cache: dict[str, float] = {}
+
+    def cached_status(project: Path) -> str:
+        key = path_key(repository_root(project) or project)
+        if key not in status_cache:
+            status_cache[key] = repository_status(project)
+        return status_cache[key]
+
+    def cached_activity(project: Path) -> float:
+        key = path_key(project)
+        if key not in activity_cache:
+            activity_cache[key] = project_activity(project)
+        return activity_cache[key]
 
     for (spec, target_path, project), size, links in sized:
-        if selected_types and spec.type not in selected_types:
-            continue
         if size < min_size:
             continue
         protected = protected_reason(target_path)
         if protected:
             result.skipped.append(Skipped(target_path, f"protected: {protected}"))
             continue
-        status = repository_status(project)
+        status = cached_status(project)
         if status == "dirty" and not force:
             result.skipped.append(Skipped(target_path, "git project has uncommitted changes"))
             continue
         if status == "unknown" or (status == "unavailable" and not force):
             result.skipped.append(Skipped(target_path, "git status could not be verified"))
             continue
-        activity = project_activity(project)
+        activity = cached_activity(project)
         age = current_time - activity if activity else float("inf")
         if age < threshold:
             result.skipped.append(Skipped(target_path, "project activity is more recent than --older-than"))

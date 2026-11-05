@@ -340,8 +340,9 @@ def test_scanner_helpers_cover_git_activity_progress_and_missing_paths(tmp_path:
         types=("not-a-type",),
     )
     assert result.items == []
-    assert counts == [1]
-    assert totals == [1]
+    # Filtered-out types are dropped before sizing, so no progress is reported.
+    assert counts == []
+    assert totals == []
 
 
 def test_scan_root_symlink_and_scandir_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

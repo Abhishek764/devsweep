@@ -56,6 +56,22 @@ def repository_status(project: Path) -> str:
     return "dirty" if result.stdout.strip() else "clean"
 
 
+def repository_root(project: Path) -> Path | None:
+    """Return the nearest directory at or above *project* with ``.git``.
+
+    Used to share one status result between projects in the same repository.
+    Returns ``None`` when no metadata is found or it cannot be inspected.
+    """
+
+    for directory in (project, *project.parents):
+        try:
+            if os.path.lexists(os.fspath(directory / ".git")):
+                return directory
+        except OSError:
+            return None
+    return None
+
+
 def git_activity_paths(project: Path) -> tuple[Path, ...]:
     git_dir = project / ".git"
     if is_symlink_or_reparse(git_dir):
