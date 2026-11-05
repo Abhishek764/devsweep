@@ -14,6 +14,7 @@ from .platform_utils import (
     safe_rmtree,
     to_extended_path,
 )
+from .protect import protected_reason
 from .scanner import Target
 from .sizes import path_size
 from .targets import marker_matches, specs_for_directory
@@ -105,6 +106,9 @@ def _safe_target(root: Path, item: Target) -> tuple[bool, str]:
             return False, "project root is outside the scan root"
         if not _is_current_target(item):
             return False, "target marker changed or target disappeared"
+        protected = protected_reason(item.path)
+        if protected:
+            return False, f"protected: {protected}"
         if not is_strict_descendant(root, item.path):
             return False, "target is outside the scan root"
     except OSError as exc:

@@ -21,6 +21,7 @@ from .platform_utils import (
     to_extended_path,
     to_public_path,
 )
+from .protect import protected_reason
 from .sizes import path_size
 from .targets import TARGET_REGISTRY, TargetSpec, _has_python_marker, marker_matches
 
@@ -240,6 +241,10 @@ def scan(
         if selected_types and spec.type not in selected_types:
             continue
         if size < min_size:
+            continue
+        protected = protected_reason(target_path)
+        if protected:
+            result.skipped.append(Skipped(target_path, f"protected: {protected}"))
             continue
         status = repository_status(project)
         if status == "dirty" and not force:
