@@ -175,6 +175,7 @@ def _target_json(item: Target, root: Path) -> dict[str, Any]:
         "activity": relative_age(item.activity),
         "activity_timestamp": item.activity or None,
         "path": display_path(item.path, root),
+        "internal_links": item.internal_links,
     }
 
 

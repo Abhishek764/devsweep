@@ -360,7 +360,7 @@ def test_scan_root_symlink_and_scandir_error(tmp_path: Path, monkeypatch: pytest
     assert any("permission denied" in entry.reason for entry in result.skipped)
 
 
-def test_project_activity_skips_target_symlink_and_size_records_inner_symlink(tmp_path: Path) -> None:
+def test_project_activity_skips_target_symlink_and_counts_inner_symlink(tmp_path: Path) -> None:
     write(tmp_path / "package.json", "{}")
     target = tmp_path / "node_modules"
     target.mkdir()
@@ -371,4 +371,6 @@ def test_project_activity_skips_target_symlink_and_size_records_inner_symlink(tm
     make_old(tmp_path / "package.json")
     result = scan(tmp_path, older_than=1)
     assert result.items
-    assert any(entry.path == target / "link" for entry in result.skipped)
+    # Links inside a target are counted, not reported one skipped row each (#18).
+    assert result.items[0].internal_links == 1
+    assert not any(entry.path == target / "link" for entry in result.skipped)

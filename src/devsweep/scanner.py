@@ -23,7 +23,7 @@ from .platform_utils import (
     to_public_path,
 )
 from .protect import protected_reason
-from .sizes import path_size
+from .sizes import SYMLINK_SKIPPED, path_size
 from .targets import TARGET_REGISTRY, TargetSpec, _has_python_marker, marker_matches
 
 
@@ -41,6 +41,7 @@ class Target:
     project_name: str
     size: int
     activity: float
+    internal_links: int = 0
 
     @property
     def age_seconds(self) -> float:
@@ -236,17 +237,26 @@ def scan(
     current_time = time.time() if now is None else now
     lock = threading.Lock()
 
-    def size_one(candidate: tuple[TargetSpec, Path, Path]) -> tuple[tuple[TargetSpec, Path, Path], int]:
+    def size_one(candidate: tuple[TargetSpec, Path, Path]) -> tuple[tuple[TargetSpec, Path, Path], int, int]:
         _, target_path, _ = candidate
+        links = 0
 
         def record_error(path: Path, reason: str) -> None:
+            nonlocal links
+            # Links inside a target are expected (node_modules/.bin, venv
+            # interpreters).  They are not followed or counted in size;
+            # report them as a count instead of one skipped row each.
+            if reason == SYMLINK_SKIPPED:
+                links += 1
+                return
             with lock:
                 result.skipped.append(Skipped(path, reason))
 
-        return candidate, path_size(target_path, on_error=record_error)
+        size = path_size(target_path, on_error=record_error)
+        return candidate, size, links
 
     workers = min(32, max(1, len(candidates)))
-    sized: list[tuple[tuple[TargetSpec, Path, Path], int]] = []
+    sized: list[tuple[tuple[TargetSpec, Path, Path], int, int]] = []
     if candidates:
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="devsweep-size") as pool:
             for value in pool.map(size_one, candidates):
@@ -254,7 +264,7 @@ def scan(
                 if progress:
                     progress(len(sized))
 
-    for (spec, target_path, project), size in sized:
+    for (spec, target_path, project), size, links in sized:
         if selected_types and spec.type not in selected_types:
             continue
         if size < min_size:
@@ -283,6 +293,7 @@ def scan(
                 project_name=project.name or os.fspath(project),
                 size=size,
                 activity=activity,
+                internal_links=links,
             )
         )
 
