@@ -237,12 +237,12 @@ def validate_cache_path(spec: CacheSpec) -> str | None:
                 return "cache base from environment is the home directory or a system directory"
             if spec.tail and not _parts_equal(path.parts[-len(spec.tail):], spec.tail):
                 return "cache path does not end with its expected location"
-        # Each fixed component must be a real directory: a symlinked parent
-        # could otherwise redirect deletion somewhere else.
+        # The path, each fixed component and the base itself must be real
+        # directories: a symlinked parent could redirect deletion elsewhere.
         current = path
-        for _ in spec.tail or ("",):
+        for _ in range(max(1, len(spec.tail) + (1 if spec.base is not None else 0))):
             if is_symlink_or_reparse(current):
-                return "cache path or one of its fixed parents is a symlink or junction"
+                return "cache path or one of its parents is a symlink or junction"
             current = current.parent
         resolved = Path(os.path.realpath(os.fspath(path)))
         if spec.tail and not _parts_equal(resolved.parts[-len(spec.tail):], spec.tail):

@@ -29,7 +29,7 @@ Cleanup was also all-or-nothing: the interactive prompt asked "Clear all listed 
 - comes from an environment base that is the home directory or a system directory;
 - has no fixed tail and was not explicitly user-configured (`NUGET_PACKAGES`);
 - does not end with its expected tail, or resolves (`realpath`) to a path that does not;
-- has a symlink/junction at the final component or any fixed tail parent;
+- has a symlink/junction at the final component, any fixed tail parent, or the base directory itself;
 - is not a directory.
 
 Relative environment values are ignored in favour of the home-based default, following the XDG base directory rule. `discover_caches()` returns accepted entries and `RejectedCache` reasons; the CLI summarises rejections (details with `--verbose`; JSON `rejected`). `clean_caches()` re-runs validation immediately before `safe_rmtree`.
@@ -42,6 +42,7 @@ The `thumbnails` entry (`~/.cache/thumbnails`) was removed: desktop thumbnail ca
 
 - Behaviour change: `caches --yes` alone no longer clears anything. Documented in `CHANGELOG.md` and README.
 - A user who deliberately sets `XDG_CACHE_HOME=$HOME` loses cache cleanup for XDG-based entries. Accepted; the alternative risks user directories.
+- A relocated cache base (for example `~/.cache` symlinked to another disk) is refused. This fails closed; pointing `XDG_CACHE_HOME` at the real directory restores cleanup. Found when Windows junction tests started running (Stage 6).
 - The tail check cannot prove a directory is really the tool's cache (no content fingerprinting). Path-based TOCTOU between validation and `rmtree` remains, as for project targets.
 
 ## Tests
