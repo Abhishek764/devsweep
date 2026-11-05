@@ -174,10 +174,27 @@ devsweep docker --yes
 devsweep docker --json
 ```
 
-Without `--yes`, this reports `docker system df` only. With `--yes`, it runs
-`docker image prune -f` and `docker builder prune -f`. It never prunes volumes
-or containers. If Docker is missing or its daemon is stopped, the command
-prints a friendly message and exits successfully.
+Without `--yes`, this reports `docker system df` and lists the exact commands
+it would run and their effect: `docker image prune -f` (dangling images only)
+and `docker builder prune -f` (unused build cache). It never prunes volumes,
+containers or networks. If Docker is missing or its daemon is stopped, the
+command prints a friendly message and exits successfully.
+
+### Review a plan, then clean later
+
+```bash
+devsweep plan ~/code --older-than 60d --out plan.json   # nothing is deleted
+devsweep plan ~/code --select 1-3,5 --out plan.json     # only some items
+devsweep clean --plan plan.json                         # preview the plan
+devsweep clean --plan plan.json --yes                   # execute it
+```
+
+A plan file records each target's path, type, size, risk, evidence and
+filesystem identity, plus the policy that selected it. Executing a plan never
+trusts the file: every item goes through the normal cleanup checks again, and
+an item is skipped when it was replaced, its project became active or dirty,
+or it is now protected. Plans older than 7 days, plans for a different root,
+and malformed plans are refused (exit status 2).
 
 ### Output and common flags
 
@@ -195,6 +212,22 @@ These flags are available on the applicable commands:
 | `--force` | Override dirty-Git protection |
 | `--yes` | Perform deletion without confirmation |
 | `--no-color` | Disable ANSI colors |
+
+`--verbose` on `scan` and `plan` also prints why each target was detected.
+
+### Exit codes and JSON
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Success, including dry runs and "nothing found" |
+| `1` | The command ran, but at least one deletion or tool action failed |
+| `2` | Invalid input, or a safety refusal before anything was attempted |
+| `130` | Interrupted; no further deletions were attempted |
+
+Every JSON document has a top-level `schema_version` (currently `1`). Fields
+may be added without a version change; removing or redefining a field bumps
+it. Target objects include `path` (relative to the root), `absolute_path`,
+`type`, `ecosystem`, `risk`, `evidence`, `size` and activity fields.
 
 Color is automatically disabled when output is not a TTY or `NO_COLOR` is
 set. Windows virtual-terminal mode is enabled when supported. Consoles that
