@@ -5,8 +5,10 @@ This package installs a `devsweep` command that runs the Python
 no cleanup logic of its own.
 
 ```bash
-npm install -g devsweep
+npm install -g devsweep      # or: pnpm add -g devsweep / yarn global add devsweep
 devsweep scan ~/code
+
+npx devsweep scan ~/code     # run once without installing
 ```
 
 ## How it finds DevSweep

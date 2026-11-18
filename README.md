@@ -49,6 +49,20 @@ uvx --from git+https://github.com/abhishek764/devsweep devsweep scan .
 Use either `pipx` or `uv tool install` for a persistent installation. `uvx`
 runs the command without installing it permanently.
 
+Once the package is published to PyPI, `pip install devsweep`,
+`uv tool install devsweep`, and `uvx devsweep` install the released version.
+
+### npm, pnpm, and yarn
+
+A thin npm launcher runs the same Python implementation (it finds a Python that
+has DevSweep, or bootstraps one through `uvx`/`pipx`, and forwards every
+argument and the exit code). Python 3.9+ is still required.
+
+```bash
+npm install -g devsweep      # or: pnpm add -g devsweep / yarn global add devsweep
+npx devsweep scan .          # run once without a global install
+```
+
 The installers pass through the package manager's native download progress
 when the terminal supports it. During a scan, DevSweep shows a determinate
 progress bar on an interactive terminal; progress stays on stderr so JSON

@@ -7,3 +7,7 @@ __pycache__/
 build/
 dist/
 *.egg-info/
+
+# npm launcher
+node_modules/
+*.tgz
