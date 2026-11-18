@@ -105,6 +105,24 @@ accepts durations such as `7d`, `2w`, `3m`, and `1y`; the default is `30d`.
 The JSON form contains `items`, `total_bytes`, `skipped`, and `skipped_count`.
 It is intended for scripts and does not contain ANSI color codes.
 
+### Report where space is going
+
+```bash
+devsweep report .
+devsweep report ~/src --older-than 0d --top 20
+devsweep report . --json
+```
+
+`report` scans like `scan` but, instead of a flat list, it summarizes the
+reclaimable space grouped by ecosystem and by project, then lists the largest
+targets. It never deletes anything and accepts the same filters as `scan`
+(`--older-than`, `--min-size`, `--type`, `--exclude`). `--top N` sets how many
+largest targets to show (default 10). The JSON form contains `total_bytes`,
+`item_count`, `by_ecosystem`, `by_project`, and `largest`.
+
+Use it to answer "which projects and toolchains are eating my disk?" before
+deciding what to `plan` and `clean`.
+
 ### Clean project folders
 
 ```bash

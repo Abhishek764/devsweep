@@ -45,9 +45,10 @@ from .plan import (
     write_plan,
 )
 from .platform_utils import is_dangerous_root, is_symlink_or_reparse, path_key, supports_unicode
+from .report import GroupSummary, Report, build_report
 from .scanner import ScanResult, Target, scan
 from .sizes import parse_size
-from .updater import UpdateError, update
+from .updater import DEFAULT_SOURCE, SOURCES, UpdateError, update
 
 # Exit codes are part of the command-line contract (see README).
 EXIT_OK = 0
@@ -109,6 +110,11 @@ def build_parser() -> argparse.ArgumentParser:
     plan_parser.add_argument("--select", metavar="ITEMS", default=argparse.SUPPRESS, help="only plan these items: all, numbers or ranges like 1-3,5")
     _add_common(plan_parser, suppress_defaults=True)
 
+    report_parser = subparsers.add_parser("report", help="summarize reclaimable space by ecosystem and project", description="Scan and summarize where reclaimable space is, grouped by ecosystem and project. Nothing is deleted.")
+    _add_scan_options(report_parser)
+    report_parser.add_argument("--top", type=int, default=10, metavar="N", help="how many largest targets to list (default: 10)")
+    _add_common(report_parser, suppress_defaults=True)
+
     clean_parser = subparsers.add_parser("clean", help="preview or remove project folders", description="Preview deletions by default; use --yes or the interactive prompt to remove them.")
     _add_scan_options(clean_parser)
     clean_parser.add_argument("--plan", dest="plan_file", metavar="FILE", default=argparse.SUPPRESS, help="execute a plan saved by 'devsweep plan' instead of rescanning")
@@ -128,9 +134,10 @@ def build_parser() -> argparse.ArgumentParser:
     update_parser = subparsers.add_parser(
         "update",
         help="update the installed DevSweep command",
-        description="Update DevSweep from the official GitHub source using pipx, uv, or pip.",
+        description="Update DevSweep using pipx, uv, or pip, from GitHub or PyPI.",
     )
     update_parser.add_argument("--quiet", action="store_true", default=argparse.SUPPRESS, help="suppress update status messages")
+    update_parser.add_argument("--source", choices=SOURCES, default=DEFAULT_SOURCE, help=f"where to install from (default: {DEFAULT_SOURCE})")
     return parser
 
 
@@ -291,6 +298,54 @@ def _print_scan(result: ScanResult, root: Path, settings: dict[str, Any], colors
     write_line(sys.stdout, f"Skipped: {len(result.skipped)}")
 
 
+def _group_json(group: GroupSummary) -> dict[str, Any]:
+    return {"name": group.name, "count": group.count, "size": group.size}
+
+
+def _print_group_table(groups: Sequence[GroupSummary], heading: str, total: int, colors: Colors) -> None:
+    write_line(sys.stdout, colors.heading(heading))
+    rows = [
+        (
+            group.name,
+            str(group.count),
+            format_bytes(group.size),
+            f"{(100 * group.size / total):.0f}%" if total else "0%",
+        )
+        for group in groups
+    ]
+    write_line(sys.stdout, render_table(("NAME", "ITEMS", "SIZE", "SHARE"), rows))
+
+
+def _print_report(report: Report, root: Path, settings: dict[str, Any], colors: Colors) -> None:
+    if settings["json"]:
+        _emit_json(
+            {
+                "total_bytes": report.total_bytes,
+                "item_count": report.item_count,
+                "by_ecosystem": [_group_json(group) for group in report.by_ecosystem],
+                "by_project": [_group_json(group) for group in report.by_project],
+                "largest": [_target_json(item, root) for item in report.largest],
+            }
+        )
+        return
+    if settings["quiet"]:
+        return
+    if report.item_count == 0:
+        write_line(sys.stdout, "No reclaimable project folders found.")
+        return
+    _print_group_table(report.by_ecosystem, "Reclaimable by ecosystem", report.total_bytes, colors)
+    write_line(sys.stdout)
+    _print_group_table(report.by_project, "Reclaimable by project", report.total_bytes, colors)
+    if report.largest:
+        write_line(sys.stdout)
+        _print_targets(report.largest, root, colors, heading="Largest reclaimable targets", verbose=settings["verbose"])
+    write_line(
+        sys.stdout,
+        f"Total reclaimable: {colors.success(format_bytes(report.total_bytes))} "
+        f"across {report.item_count} target(s).",
+    )
+
+
 def _print_clean(result: CleanResult, root: Path, settings: dict[str, Any], colors: Colors, dry_run: bool) -> None:
     if settings["json"]:
         _emit_json(
@@ -415,6 +470,14 @@ def _handle_scan(args: argparse.Namespace, settings: dict[str, Any]) -> int:
     root = Path(args.path).expanduser()
     result = _run_scan(args, settings, root)
     _print_scan(result, root, settings, Colors(sys.stdout, settings["no_color"]))
+    return EXIT_OK if _valid_root(root) else EXIT_USAGE
+
+
+def _handle_report(args: argparse.Namespace, settings: dict[str, Any]) -> int:
+    root = Path(args.path).expanduser()
+    result = _run_scan(args, settings, root)
+    report = build_report(result.items, top=max(0, getattr(args, "top", 10)))
+    _print_report(report, root, settings, Colors(sys.stdout, settings["no_color"]))
     return EXIT_OK if _valid_root(root) else EXIT_USAGE
 
 
@@ -616,11 +679,13 @@ def _handle_docker(args: argparse.Namespace, settings: dict[str, Any]) -> int:
     return EXIT_FAILURES if result.failures else EXIT_OK
 
 
-def _handle_update(settings: dict[str, Any]) -> int:
+def _handle_update(args: argparse.Namespace, settings: dict[str, Any]) -> int:
+    source = getattr(args, "source", DEFAULT_SOURCE)
     if not settings["quiet"]:
-        write_line(sys.stdout, "Updating DevSweep from GitHub; download progress will appear when supported.")
+        label = "PyPI" if source == "pypi" else "GitHub"
+        write_line(sys.stdout, f"Updating DevSweep from {label}; download progress will appear when supported.")
     try:
-        manager = update()
+        manager = update(source=source)
     except UpdateError as exc:
         write_line(sys.stderr, f"Error: {exc}")
         return EXIT_FAILURES
@@ -631,6 +696,7 @@ def _handle_update(settings: dict[str, Any]) -> int:
 
 COMMANDS = {
     "scan": _handle_scan,
+    "report": _handle_report,
     "plan": _handle_plan,
     "clean": _handle_clean,
     "caches": _handle_caches,
@@ -652,7 +718,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         settings = _effective(args, config)
         if args.command == "update":
-            return _handle_update(settings)
+            return _handle_update(args, settings)
         handler = COMMANDS.get(args.command)
         if handler is None:
             return EXIT_USAGE

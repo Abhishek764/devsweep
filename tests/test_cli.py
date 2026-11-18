@@ -108,7 +108,7 @@ def test_update_command_reports_successful_package_manager(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr("devsweep.cli.load_config", lambda: {})
-    monkeypatch.setattr("devsweep.cli.update", lambda: "uv")
+    monkeypatch.setattr("devsweep.cli.update", lambda **_: "uv")
 
     assert main(["update"]) == 0
 

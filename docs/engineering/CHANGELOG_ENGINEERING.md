@@ -1,5 +1,18 @@
 # Engineering changelog
 
+## 2026-11-18 - Milestone 4 packaging and first Milestone 5 report
+
+- **Request:** Complete the project and make it a strong tool.
+- **Changes (branch `feat/m1-safety-hardening`):**
+  1. Single-source version (`devsweep.__version__`); `pyproject.toml` reads it dynamically (ADR 0008, #31).
+  2. `devsweep update --source {github,pypi}`; default stays `github` until a release newer than PyPI 0.2.0; pip fallback drops `--user` inside a virtualenv (ADR 0008, #32).
+  3. npm launcher in `npm/`: pure Python-runtime resolver plus a thin forwarder, no cleanup logic (ADR 0008).
+  4. Release workflow gates on tests, `twine check --strict` and an installed-wheel smoke test across Ubuntu/Windows/macOS; tag must match the version. PyPI publish stays manual.
+  5. **New command** `devsweep report`: reclaimable space grouped by ecosystem and project plus the largest targets, text and JSON, read-only. This is the first Milestone 5 (reporting) slice and the "explain" step of discover → explain → plan → clean.
+- **Fixes found while completing M4:** `node --test <dir>` and `node --test "<glob>"` are not portable across Node 18/20/22 on Windows; the launcher tests now run via `node --test` auto-discovery from `npm/` (package script and CI step updated).
+- **Verification (Windows 11, Python 3.11, `.venv`):** `pytest -q` — 132 passed, 4 skipped (was 126/4). `ruff check .` passed. `python -m build` produced `devsweep-0.3.0` from the dynamic version. `npm test` — 9 passed. Manual `report` smoke on a synthetic workspace showed correct ecosystem/project/largest grouping and left files in place.
+- **Not verified:** Linux/macOS locally; CI on the branch (not pushed); PyPI ownership and a real `--source pypi` install (blocked on ADR 0005).
+
 ## 2026-11-05 - Assessment and Milestone 1 safety hardening
 
 - **Request:** Audit the repository against the product vision, then implement the next milestone in small verifiable stages.

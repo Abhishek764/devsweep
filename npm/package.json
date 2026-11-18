@@ -1,0 +1,29 @@
+{
+  "name": "devsweep",
+  "version": "0.3.0",
+  "description": "Safety-first developer storage analysis and cleanup (launcher for the Python devsweep package)",
+  "license": "MIT",
+  "author": "abhishek764",
+  "homepage": "https://github.com/Abhishek764/devsweep",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Abhishek764/devsweep.git",
+    "directory": "npm"
+  },
+  "bugs": "https://github.com/Abhishek764/devsweep/issues",
+  "keywords": ["cleanup", "disk-space", "node_modules", "cache", "developer-tools", "cli"],
+  "bin": {
+    "devsweep": "bin/devsweep.js"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

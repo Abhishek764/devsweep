@@ -29,7 +29,7 @@ Updated 2026-11-05 from [ASSESSMENT.md](ASSESSMENT.md). GitHub is authoritative 
 - Cache Git status and project activity per project (#24); filter by type/size before sizing where semantics allow (#25); cooperative cancellation (#26).
 - **Acceptance:** before/after numbers in CHANGELOG_ENGINEERING; no claims without them.
 
-## M4 — Packaging and release
+## M4 — Packaging and release (implemented on `feat/m1-safety-hardening`, not released)
 
 - Single version source; next version > 0.2.0 (ADR 0005); reconcile PyPI 0.2.0.
 - Release gated on tests (Linux, Windows, macOS), `twine check`, installed-wheel smoke test; SHA-pinned actions; PyPI trusted publishing (approval required).
@@ -39,8 +39,8 @@ Updated 2026-11-05 from [ASSESSMENT.md](ASSESSMENT.md). GitHub is authoritative 
 
 ## M5 — Reporting and history
 
-- Breakdown by ecosystem and project; largest candidates; measured reclaimed space (`shutil.disk_usage` delta) next to logical bytes.
-- Optional local history of operations, storing as little path information as possible.
+- **Done:** `devsweep report` — breakdown by ecosystem and project plus largest candidates, text and JSON, read-only (ADR 0008 changelog entry).
+- Still open: measured reclaimed space (`shutil.disk_usage` delta) next to logical bytes; optional local history of operations, storing as little path information as possible.
 
 ## M6 — Ecosystem expansion
 
