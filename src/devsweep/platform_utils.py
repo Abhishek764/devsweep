@@ -6,10 +6,8 @@ import ctypes
 import os
 import shutil
 import sys
+from ctypes import wintypes
 from pathlib import Path
-
-if sys.platform == "win32":
-    from ctypes import wintypes
 
 FILE_ATTRIBUTE_REPARSE_POINT = 0x0400
 
