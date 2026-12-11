@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import ctypes
 import os
+import shutil
 import sys
 from pathlib import Path
+
+if sys.platform == "win32":
+    from ctypes import wintypes
 
 FILE_ATTRIBUTE_REPARSE_POINT = 0x0400
 
@@ -24,13 +28,33 @@ def to_extended_path(path: Path | str) -> str:
     return "\\\\?\\" + absolute
 
 
+def to_public_path(path: Path | str) -> Path:
+    """Strip Windows long-path prefixes from paths exposed by filesystem APIs."""
+
+    value = os.fspath(path)
+    if value.startswith("\\\\?\\UNC\\"):
+        value = "\\\\" + value[8:]
+    elif value.startswith("\\\\?\\"):
+        value = value[4:]
+    return Path(value)
+
+
 def is_reparse_point(path: Path) -> bool:
     """Detect Windows junctions/reparse points without traversing them."""
 
     if os.name != "nt":
         return False
+    return _windows_is_reparse_point(path)
+
+
+def _windows_is_reparse_point(path: Path) -> bool:
+    """Read Windows attributes; split out so Win32 behavior can be unit tested elsewhere."""
+
     try:
-        attributes = ctypes.windll.kernel32.GetFileAttributesW(ctypes.c_wchar_p(to_extended_path(path)))
+        get_attributes = ctypes.windll.kernel32.GetFileAttributesW
+        get_attributes.argtypes = [wintypes.LPCWSTR]
+        get_attributes.restype = wintypes.DWORD
+        attributes = get_attributes(to_extended_path(path))
         if attributes == 0xFFFFFFFF:
             try:
                 return os.path.lexists(os.fspath(path))
@@ -55,14 +79,14 @@ def is_symlink_or_reparse(path: Path) -> bool:
 def path_key(path: Path | str) -> str:
     """Normalize a path for containment comparisons (case-insensitive on Windows)."""
 
-    value = os.path.abspath(os.fspath(path))
+    value = os.path.abspath(os.fspath(to_public_path(path)))
     return os.path.normcase(os.path.normpath(value))
 
 
 def resolved_key(path: Path | str) -> str:
     """Normalize a real path, resolving existing links for safety checks."""
 
-    return path_key(Path(os.path.realpath(os.fspath(path))))
+    return path_key(Path(os.path.realpath(os.fspath(to_public_path(path)))))
 
 
 def is_strict_descendant(root: Path, target: Path) -> bool:
@@ -135,5 +159,47 @@ def supports_unicode(stream: object) -> bool:
     return "utf" in encoding.lower()
 
 
-def running_on_windows() -> bool:
-    return sys.platform == "win32"
+# ---------------------------------------------------------------------------
+# Shared helpers: rmtree with read-only retry, error text formatting
+# ---------------------------------------------------------------------------
+
+
+def _read_only_retry_onexc(func, path: str, exc: BaseException) -> None:
+    """``onexc`` handler for Python >= 3.12."""
+    if os.name != "nt":
+        raise exc
+    try:
+        os.chmod(path, 0o700)
+        func(path)
+    except OSError as new_exc:
+        raise new_exc from exc
+
+
+def _read_only_retry_onerror(func, path: str, exc_info) -> None:
+    """``onerror`` handler for Python < 3.12."""
+    if os.name != "nt":
+        raise exc_info[1]
+    try:
+        os.chmod(path, 0o700)
+        func(path)
+    except OSError as exc:
+        raise exc from exc_info[1]
+
+
+def safe_rmtree(path: Path | str) -> None:
+    """Remove a directory tree, retrying read-only files on Windows.
+
+    Uses ``onexc`` on Python >= 3.12 and ``onerror`` on older versions to
+    avoid the deprecation warning introduced in 3.12 and the removal in 3.14.
+    """
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=_read_only_retry_onexc)
+    else:
+        shutil.rmtree(path, onerror=_read_only_retry_onerror)
+
+
+def error_text(exc: BaseException) -> str:
+    """Return a human-readable one-line description of a filesystem error."""
+    if isinstance(exc, PermissionError):
+        return "permission denied"
+    return str(exc) or exc.__class__.__name__

@@ -1,6 +1,8 @@
-# devsweep
+<p align="center">
+  <img src="assets/devsweep-graffiti.svg" alt="DevSweep — Sweep the Build-Up" width="760">
+</p>
 
-Safely find and remove reclaimable developer build artifacts, dependency folders, and caches.
+<p align="center"><strong>Safely find and remove reclaimable developer build artifacts, dependency folders, and caches.</strong></p>
 
 `devsweep` is a conservative, dry-run-first CLI for Linux and Windows 10/11.
 It only lists a directory when its ecosystem marker proves that the directory
@@ -32,8 +34,9 @@ The first `clean` invocation is a preview. Nothing is removed unless you use
 
 ## Installation
 
-`devsweep` requires Python 3.9 or newer and has no third-party runtime
-dependencies. The commands below install the current GitHub version.
+`devsweep` requires Python 3.9 or newer. Python 3.9 and 3.10 install the small
+`tomli` compatibility dependency for TOML configuration; Python 3.11 and newer
+use the standard library. The commands below install the current GitHub version.
 
 ### Linux and Windows
 
@@ -45,6 +48,21 @@ uvx --from git+https://github.com/abhishek764/devsweep devsweep scan .
 
 Use either `pipx` or `uv tool install` for a persistent installation. `uvx`
 runs the command without installing it permanently.
+
+The installers pass through the package manager's native download progress
+when the terminal supports it. During a scan, DevSweep shows a determinate
+progress bar on an interactive terminal; progress stays on stderr so JSON
+output remains clean.
+
+After installation, update DevSweep in place with:
+
+```bash
+devsweep update
+```
+
+The update command uses `pipx`, `uv`, or the active Python environment and
+fetches the official GitHub source. Package-manager download progress is
+shown when supported.
 
 ### Linux installer
 
@@ -290,9 +308,9 @@ Configuration is optional. It is read from:
 - Linux: `$XDG_CONFIG_HOME/devsweep/config.toml`, or `~/.config/devsweep/config.toml`
 - Windows: `%APPDATA%\devsweep\config.toml`
 
-Python 3.9 and 3.10 skip the file silently because the standard library did
-not include `tomllib` yet. Configuration support requires Python 3.11 or
-newer. CLI flags override config values.
+Configuration is supported on every supported Python version. Python 3.9 and
+3.10 use `tomli`; Python 3.11 and newer use the standard-library `tomllib`.
+Missing or invalid files are ignored. CLI flags override config values.
 
 Example:
 
@@ -381,10 +399,12 @@ strictly limited command set described above.
 
 ### How do I report a safety issue?
 
-Please open an issue with the operating system, Python version, exact command,
-and a synthetic reproduction that contains no private paths or credentials.
-Safety regressions should be marked clearly because false-positive deletion is
-a critical bug.
+For a security vulnerability, report it through the repository's private
+[security advisory form](https://github.com/Abhishek764/devsweep/security/advisories/new).
+Do not publish exploit details, private paths, or credentials in a public issue.
+For other safety regressions, open a bug report with the operating system,
+Python version, exact command, and a synthetic reproduction. False-positive
+deletion is a critical bug and should be labeled clearly.
 
 ## Development and contributing
 
@@ -398,7 +418,8 @@ python3 -m venv .venv
 .venv/bin/ruff check .
 ```
 
-Runtime code remains standard-library only. Changes that affect scanning or
+Runtime code uses the standard library, with `tomli` installed only on Python
+3.9 and 3.10. Changes that affect scanning or
 deletion must include regression tests for both the safe positive case and the
 nearby unsafe case.
 
