@@ -115,6 +115,9 @@ devsweep scan . --json
 by default. Use `--sort size`, `--sort age`, or `--sort path`. `--older-than`
 accepts durations such as `7d`, `2w`, `3m`, and `1y`; the default is `30d`.
 `--min-size` accepts bytes and binary units such as `100MB` or `2GB`.
+`--type` takes the names shown in the TYPE column, such as `node_modules`,
+`venv`, `python-cache` or `cargo-target`; an unknown name is an error that
+lists every known type.
 
 The JSON form contains `items`, `total_bytes`, `skipped`, and `skipped_count`.
 It is intended for scripts and does not contain ANSI color codes.
@@ -391,7 +394,9 @@ Configuration is optional. It is read from:
 
 Configuration is supported on every supported Python version. Python 3.9 and
 3.10 use `tomli`; Python 3.11 and newer use the standard-library `tomllib`.
-Missing or invalid files are ignored. CLI flags override config values.
+A missing file, or one that is not valid TOML, is ignored. A value that cannot be used, such
+as a malformed duration or an unknown type, is an error (exit status 2).
+CLI flags override config values.
 
 Example:
 
