@@ -14,18 +14,18 @@ of guessing.
 ```text
 $ devsweep scan . --older-than 30d
 Reclaimable project folders
-TYPE          SIZE    PROJECT       LAST ACTIVITY  PATH
-------------  ------  ------------  -------------  ---------------------
-node_modules  1.4 GB  example-app   47 days ago    packages/app/node_modules
-venv          184 MB  tools         3 months ago   tools/.venv
+#  TYPE          RISK       SIZE      PROJECT      LAST ACTIVITY  PATH
+-  ------------  ---------  --------  -----------  -------------  -------------------------
+1  node_modules  expensive  1.4 GB    example-app  47 days ago    packages/app/node_modules
+2  venv          expensive  184.0 MB  tools        3 months ago   tools/.venv
 Total reclaimable: 1.6 GB
 Skipped: 1
 
 $ devsweep clean . --older-than 30d
 Would delete:
-- packages/app/node_modules (1.4 GB)
-- tools/.venv (184 MB)
-Total space that would be freed: 1.6 GB
+  1. packages/app/node_modules (1.4 GB) [expensive]
+  2. tools/.venv (184.0 MB) [expensive]
+Total space that would be freed (estimate): 1.6 GB
 Skipped: 0; failures: 0
 ```
 
@@ -48,6 +48,20 @@ uvx --from git+https://github.com/abhishek764/devsweep devsweep scan .
 
 Use either `pipx` or `uv tool install` for a persistent installation. `uvx`
 runs the command without installing it permanently.
+
+Once the package is published to PyPI, `pip install devsweep`,
+`uv tool install devsweep`, and `uvx devsweep` install the released version.
+
+### npm, pnpm, and yarn
+
+A thin npm launcher runs the same Python implementation (it finds a Python that
+has DevSweep, or bootstraps one through `uvx`/`pipx`, and forwards every
+argument and the exit code). Python 3.9+ is still required.
+
+```bash
+npm install -g devsweep      # or: pnpm add -g devsweep / yarn global add devsweep
+npx devsweep scan .          # run once without a global install
+```
 
 The installers pass through the package manager's native download progress
 when the terminal supports it. During a scan, DevSweep shows a determinate
@@ -101,9 +115,30 @@ devsweep scan . --json
 by default. Use `--sort size`, `--sort age`, or `--sort path`. `--older-than`
 accepts durations such as `7d`, `2w`, `3m`, and `1y`; the default is `30d`.
 `--min-size` accepts bytes and binary units such as `100MB` or `2GB`.
+`--type` takes the names shown in the TYPE column, such as `node_modules`,
+`venv`, `python-cache` or `cargo-target`; an unknown name is an error that
+lists every known type.
 
 The JSON form contains `items`, `total_bytes`, `skipped`, and `skipped_count`.
 It is intended for scripts and does not contain ANSI color codes.
+
+### Report where space is going
+
+```bash
+devsweep report .
+devsweep report ~/src --older-than 0d --top 20
+devsweep report . --json
+```
+
+`report` scans like `scan` but, instead of a flat list, it summarizes the
+reclaimable space grouped by ecosystem and by project, then lists the largest
+targets. It never deletes anything and accepts the same filters as `scan`
+(`--older-than`, `--min-size`, `--type`, `--exclude`). `--top N` sets how many
+largest targets to show (default 10). The JSON form contains `total_bytes`,
+`item_count`, `by_ecosystem`, `by_project`, and `largest`.
+
+Use it to answer "which projects and toolchains are eating my disk?" before
+deciding what to `plan` and `clean`.
 
 ### Clean project folders
 
@@ -133,17 +168,35 @@ symlink, path-containment, dangerous-root, or deletion revalidation checks.
 `--i-know-what-i-am-doing` is required when cleaning `/`, a home directory, a
 drive root, or protected system directories.
 
+Scans and cleanups stay on the scan root's filesystem: directories on another
+device (mount points, external or network drives) are skipped and reported.
+Pass `--cross-filesystems` to `scan` or `clean` to include them. Targets that
+contain a `.git` entry, the active Python environment, or the current working
+directory are never removed and are reported as protected.
+
 ### Global caches
 
 ```bash
 devsweep caches
 devsweep caches --verbose
-devsweep caches --yes
+devsweep caches --tool pip --tool npm --yes
+devsweep caches --all --yes
 devsweep caches --include-maven --include-nuget --json
 ```
 
 Only existing paths from the known-location table below are considered. Cache
-cleanup is also dry-run by default. `--verbose` includes the command normally
+cleanup is also dry-run by default. `--yes` requires either `--tool NAME`
+(repeatable) or `--all`; `caches --yes` alone exits with status 2 and deletes
+nothing. The interactive prompt accepts numbers, ranges such as `1-3,5`, `all`
+or `q`.
+
+Each cache path is validated before it is listed and again right before it is
+deleted. A location is refused when it is relative, is or contains the home
+directory, is a drive root or system directory, does not end with its expected
+fixed components, has a symlinked or junctioned component, or resolves
+elsewhere. Relative `XDG_*`, `LOCALAPPDATA`, `APPDATA` and `TEMP` values are
+ignored. Refused locations are summarized; `--verbose` and JSON (`rejected`)
+show the reasons. `--verbose` includes the command normally
 used by the tool to clear each cache. Maven repositories and NuGet global
 packages are excluded unless their explicit opt-in flags are present because
 they are slow to rebuild.
@@ -156,10 +209,27 @@ devsweep docker --yes
 devsweep docker --json
 ```
 
-Without `--yes`, this reports `docker system df` only. With `--yes`, it runs
-`docker image prune -f` and `docker builder prune -f`. It never prunes volumes
-or containers. If Docker is missing or its daemon is stopped, the command
-prints a friendly message and exits successfully.
+Without `--yes`, this reports `docker system df` and lists the exact commands
+it would run and their effect: `docker image prune -f` (dangling images only)
+and `docker builder prune -f` (unused build cache). It never prunes volumes,
+containers or networks. If Docker is missing or its daemon is stopped, the
+command prints a friendly message and exits successfully.
+
+### Review a plan, then clean later
+
+```bash
+devsweep plan ~/code --older-than 60d --out plan.json   # nothing is deleted
+devsweep plan ~/code --select 1-3,5 --out plan.json     # only some items
+devsweep clean --plan plan.json                         # preview the plan
+devsweep clean --plan plan.json --yes                   # execute it
+```
+
+A plan file records each target's path, type, size, risk, evidence and
+filesystem identity, plus the policy that selected it. Executing a plan never
+trusts the file: every item goes through the normal cleanup checks again, and
+an item is skipped when it was replaced, its project became active or dirty,
+or it is now protected. Plans older than 7 days, plans for a different root,
+and malformed plans are refused (exit status 2).
 
 ### Output and common flags
 
@@ -177,6 +247,22 @@ These flags are available on the applicable commands:
 | `--force` | Override dirty-Git protection |
 | `--yes` | Perform deletion without confirmation |
 | `--no-color` | Disable ANSI colors |
+
+`--verbose` on `scan` and `plan` also prints why each target was detected.
+
+### Exit codes and JSON
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Success, including dry runs and "nothing found" |
+| `1` | The command ran, but at least one deletion or tool action failed |
+| `2` | Invalid input, or a safety refusal before anything was attempted |
+| `130` | Interrupted; no further deletions were attempted |
+
+Every JSON document has a top-level `schema_version` (currently `1`). Fields
+may be added without a version change; removing or redefining a field bumps
+it. Target objects include `path` (relative to the root), `absolute_path`,
+`type`, `ecosystem`, `risk`, `evidence`, `size` and activity fields.
 
 Color is automatically disabled when output is not a TTY or `NO_COLOR` is
 set. Windows virtual-terminal mode is enabled when supported. Consoles that
@@ -271,7 +357,6 @@ usernames are never hardcoded.
 | Cargo registry/git | `~/.cargo/registry/cache`, `~/.cargo/git` | `cargo cache --autoclean` |
 | Gradle | `~/.gradle/caches` | `gradle --stop` then remove selected cache |
 | Go build | `$XDG_CACHE_HOME/go-build` or `~/.cache/go-build` | `go clean -cache` |
-| thumbnails | `~/.cache/thumbnails` | remove selected thumbnail cache |
 | VS Code | `~/.config/Code/Cache` | remove selected VS Code cache |
 | JetBrains | `~/.cache/JetBrains` | remove selected JetBrains cache |
 | Maven, opt-in | `~/.m2/repository` | remove selected Maven repository |
@@ -291,7 +376,6 @@ usernames are never hardcoded.
 | Gradle | `%USERPROFILE%\.gradle\caches` | `gradle --stop` then remove selected cache |
 | Go build | `%LOCALAPPDATA%\go-build` | `go clean -cache` |
 | VS Code | `%APPDATA%\Code\Cache`, `CachedData` | remove selected VS Code cache |
-| JetBrains | `%LOCALAPPDATA%\JetBrains` | remove selected JetBrains cache |
 | NuGet HTTP | `%LOCALAPPDATA%\NuGet\v3-cache` | `dotnet nuget locals http-cache --clear` |
 | NuGet temp | `%TEMP%\NuGetScratch` | `dotnet nuget locals temp --clear` |
 | NuGet packages, opt-in | `%NUGET_PACKAGES%` or `%USERPROFILE%\.nuget\packages` | `dotnet nuget locals global-packages --clear` |
@@ -310,7 +394,9 @@ Configuration is optional. It is read from:
 
 Configuration is supported on every supported Python version. Python 3.9 and
 3.10 use `tomli`; Python 3.11 and newer use the standard-library `tomllib`.
-Missing or invalid files are ignored. CLI flags override config values.
+A missing file, or one that is not valid TOML, is ignored. A value that cannot be used, such
+as a malformed duration or an unknown type, is an error (exit status 2).
+CLI flags override config values.
 
 Example:
 
@@ -320,13 +406,17 @@ min_size = "50MB"
 types = ["node_modules", "venv"]
 exclude = ["archive/**"]
 sort = "age"
-force = false
 no_color = false
 ```
 
 The supported keys correspond to the common flags: `older_than`, `min_size`,
-`types` (or `type`), `exclude`, `sort`, `force`, `no_color`, `quiet`,
-`verbose`, `json`, and `yes`.
+`types` (or `type`), `exclude`, `sort`, `no_color`, `quiet`, `verbose`, and
+`json`.
+
+`yes` and `force` are deliberately **not** read from the configuration file.
+Deleting data or overriding dirty-Git protection must be requested on the
+command line for each run. If either key is present, DevSweep prints a warning
+and ignores it.
 
 ## `.devsweepignore`
 

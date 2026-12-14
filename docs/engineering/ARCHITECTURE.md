@@ -1,10 +1,10 @@
 # Architecture
 
-Last reviewed: 2026-10-30. This describes the checked-out source, not a target architecture.
+Last reviewed: 2026-11-05. This describes the checked-out source, not a target architecture.
 
 ## Runtime flow
 
-`cli.py` parses arguments and configuration, calls a focused operation, and renders through `output.py`. A project scan in `scanner.py` normalizes/validates the root, loads ignore rules (`ignore.py`), traverses directories without following symlinks/reparse points, identifies directories through `targets.py`, sizes candidates (`sizes.py`), checks Git state/activity (`git.py` and scanner activity walk), and returns `ScanResult`/`Target` records. `cleaner.py` accepts those records, validates root containment, target markers, link state, and target identity again, then calls `platform_utils.safe_rmtree`. Cache reporting/cleaning is separate in `caches.py`; Docker reporting is isolated in `docker.py`.
+`cli.py` parses arguments and configuration, calls a focused operation, and renders through `output.py`. A project scan in `scanner.py` normalizes/validates the root, loads ignore rules (`ignore.py`), traverses directories without following symlinks/reparse points, identifies directories through `targets.py`, sizes candidates (`sizes.py`), skips directories on another filesystem and protected targets (`protect.py`), checks Git state/activity (`git.py` and scanner activity walk), and returns `ScanResult`/`Target` records. `cleaner.py` accepts those records, validates root containment, filesystem device, target markers, protection rules, link state, and target identity again, then calls `platform_utils.safe_rmtree`. Cache reporting/cleaning is separate in `caches.py`, which validates every cache path before listing and before deletion; Docker reporting is isolated in `docker.py`.
 
 ## Responsibilities and interfaces
 
@@ -18,12 +18,13 @@ Last reviewed: 2026-10-30. This describes the checked-out source, not a target a
 | `ignore.py` | Ignore-file and explicit exclusion matching |
 | `sizes.py` | Directory size and byte formatting/parsing |
 | `cleaner.py` | `clean(...) -> CleanResult`; repeated safety validation and deletion |
-| `caches.py` | Explicit global cache locations and opt-in cleanup |
+| `protect.py` | `protected_reason(path)`: nested `.git`, active Python environment, current directory |
+| `caches.py` | Explicit global cache locations, `validate_cache_path`, `discover_caches`, selection and opt-in cleanup |
 | `platform_utils.py` | Path normalization, Windows reparse checks and safe tree removal |
 | `output.py` | Human and JSON presentation, progress |
 | `docker.py` | Docker CLI reporting |
 
-The scan-to-clean boundary is a `Target` dataclass containing type, path, project, estimated bytes, and activity. This object is untrusted when passed to cleanup: cleanup reconstructs the registry evidence and checks containment rather than trusting scan results. Python caches use their nearest Python marker as the project for activity and display; Git status independently checks enclosing repositories. `--force` affects the dirty repository/activity policy; unknown Git status still skips. `--yes` authorizes deletion of selected recognized targets; default operation is non-destructive.
+The scan-to-clean boundary is a `Target` dataclass containing type, path, project, estimated bytes, and activity. This object is untrusted when passed to cleanup: cleanup reconstructs the registry evidence and checks containment rather than trusting scan results. Python caches use their nearest Python marker as the project for activity and display; Git status independently checks enclosing repositories. `--force` affects the dirty repository/activity policy; unknown Git status still skips. `--yes` authorizes deletion of selected recognized targets; default operation is non-destructive. `--yes`, `--force` and `--cross-filesystems` are command-line only (ADR 0002, 0004).
 
 ## Safety boundaries and known limits
 
@@ -33,7 +34,10 @@ The scan-to-clean boundary is a `Target` dataclass containing type, path, projec
 - The last validation and `shutil.rmtree` are separate path-based operations. A concurrent hostile replacement can still race this boundary; the implementation does not claim atomic race prevention.
 - Git status is read-only with optional locks disabled. Unknown status is fail-closed. A non-repository directory is distinct from a repository whose status cannot be established.
 - Global caches are a separate feature and may contain expensive-to-regenerate or user-valued data. Maven/NuGet global packages are opt-in; the broad Windows JetBrains path is removed pending a narrower verified target.
-- Filesystem size reports count logical file sizes and may double-count hard links or differ from allocated blocks.
+- Scan and clean stay on the root's filesystem (`st_dev`) unless `--cross-filesystems` is passed (ADR 0004).
+- Targets containing `.git`, the active Python environment, or the current directory are refused (`protect.py`).
+- Global cache paths must be absolute, not home/system roots, end with their fixed tail, and have no linked component up to their base (ADR 0003).
+- Sizes are logical bytes; hard links are counted once within a target but not across targets.
 
 ## Packaging
 

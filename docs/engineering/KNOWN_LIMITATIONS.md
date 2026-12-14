@@ -1,14 +1,13 @@
 # Known limitations
 
-Last reviewed: 2026-10-30.
+Last reviewed: 2026-12-14.
 
-- **Deletion race:** Final path/identity validation and recursive deletion are separate operations. A concurrent adversary may replace a path in the gap. No atomic cross-platform guarantee is made.
-- **Filesystem identity:** Target identity relies on filesystem `st_dev`/`st_ino`/`st_mode`; inode semantics can be weak or unavailable on some filesystems.
-- **Platform coverage:** Current local validation was on Windows. Linux coverage is represented by the configured remote matrix but its current run was not independently checked in this session. macOS is out of scope and untested.
-- **Symlink coverage:** Ten tests are skipped in the current Windows test run for platform/privilege-dependent symlink behavior; inspect `pytest -rs` output before treating them as equivalent to coverage.
-- **Global caches:** Cache cleanup can remove expensive-to-regenerate or locally valuable data. Maven/NuGet global package paths are optional; the Windows JetBrains parent is now excluded. Other target policies still deserve review against current product data layouts.
-- **Git behavior:** Git status is checked per candidate and not cached. Unknown state skips; callers should not interpret `--force` as bypassing this check.
-- **Size estimates:** Logical bytes may double-count hard links and do not represent allocated blocks/reclaimed space exactly.
-- **Distribution:** Metadata declares a Python package and console command, but this session did not build/install wheel and sdist, verify registry availability, or test uv. No npm launcher exists.
-- **CI/release:** Workflow uses major-version action tags and was not hardened in this task. Release workflow creates a GitHub release on tags; PyPI publishing is disabled in the checked-in file.
-- **Remote status:** Issues #4–#43 are reported open by GitHub search on 2026-10-30. PR #45 is closed; #44 remains open. Current CI checks could not be queried in this session.
+- **Deletion race:** Final path/identity validation and recursive deletion are separate operations. A concurrent adversary may replace a path in the gap. No atomic cross-platform guarantee is made (#11).
+- **Filesystem identity:** Target identity and the filesystem boundary rely on `st_dev`/`st_ino`. Some filesystems (certain FUSE, overlay and network mounts) report unstable or shared values; the boundary then over-skips or cannot tell mounts apart.
+- **Protected data:** Targets containing `.git`, the active Python environment or the current directory are refused. Databases or other persistent data inside a recognized target are **not** detected by content (#10 remainder).
+- **Global caches:** Validation checks location, not content: a directory at the expected path is assumed to be that tool's cache. Removal uses `rmtree`, not the tool's own command. A cache base that is itself a symlink or junction (e.g. relocated `~/.cache`) is refused; set the `XDG_*`/`LOCALAPPDATA` variable to the real directory instead.
+- **Size estimates:** Hard links are counted once **within** a target (#47), but not across targets or caches (for example pnpm store and `node_modules`). Sizes are logical bytes, not allocated blocks or guaranteed reclaimed space.
+- **Git behavior:** Git status is cached per repository and project activity per project for one scan (#24); a change made during a scan is not seen until the next one. Unknown status always skips; `--force` does not bypass it.
+- **Platform coverage:** Local validation on Windows, Python 3.11. Directory-link tests now use junctions on Windows; 4 tests remain skipped (POSIX-only behaviour, case sensitivity, file symlinks without privilege). Linux results come from CI only. macOS is out of scope and untested.
+- **Distribution:** Local version 0.3.0 is not yet on PyPI, which has the maintainer's 0.2.0 (ADR 0005). The npm launcher (ADR 0008) resolves `devsweep==<its version>` through `uvx`/`pipx`, so it only works without a local install once the matching PyPI release exists: publish PyPI before npm. `update` installs from GitHub `main` until `DEFAULT_SOURCE` is switched to `pypi` after that release.
+- **CI/release:** Actions are pinned to commit SHAs. The release workflow runs tests, `twine check --strict` and the installed-wheel smoke test before attaching artifacts. PyPI publishing runs only from a manual dispatch with a reviewer-gated `pypi` environment. npm publishing is manual.

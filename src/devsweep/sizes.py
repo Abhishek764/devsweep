@@ -8,6 +8,10 @@ from typing import Callable
 
 from .platform_utils import error_text, is_symlink_or_reparse, to_extended_path, to_public_path
 
+# Reason passed to ``on_error`` for links inside a sized tree.  Links are never
+# followed; callers may count these instead of reporting each one.
+SYMLINK_SKIPPED = "symlink skipped"
+
 
 def directory_size(
     path: Path,
@@ -35,7 +39,7 @@ def directory_size(
                     try:
                         if entry.is_symlink() or is_symlink_or_reparse(child):
                             if on_error:
-                                on_error(child, "symlink skipped")
+                                on_error(child, SYMLINK_SKIPPED)
                             continue
                         if entry.is_dir(follow_symlinks=False):
                             stack.append(child)

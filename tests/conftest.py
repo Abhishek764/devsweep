@@ -31,5 +31,21 @@ def try_create_symlink(link: Path, target: Path, *, target_is_directory: bool = 
             }
         if not unavailable:
             raise
+        if os.name == "nt" and target_is_directory:
+            # Junctions need no privilege and are reparse points, which is
+            # what the Windows safety checks guard against.
+            return _try_create_junction(link, target)
         return False
     return True
+
+
+def _try_create_junction(link: Path, target: Path) -> bool:
+    import subprocess
+
+    completed = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", os.fspath(link), os.fspath(target.resolve())],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    return completed.returncode == 0 and os.path.lexists(link)

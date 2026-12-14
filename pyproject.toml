@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "devsweep"
-version = "0.1.0"
-description = "Safely find and remove reclaimable developer junk"
+dynamic = ["version"]
+description = "Safety-first developer storage analysis and cleanup: find, explain and safely reclaim space used by build output, dependencies and caches"
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
@@ -34,10 +34,14 @@ Issues = "https://github.com/Abhishek764/devsweep/issues"
 Changelog = "https://github.com/Abhishek764/devsweep/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-dev = ["pytest>=7", "pytest-cov>=4", "ruff>=0.6"]
+dev = ["pytest>=7", "pytest-cov>=4", "ruff>=0.6", "build>=1", "twine>=5"]
 
 [project.scripts]
 devsweep = "devsweep.cli:main"
+
+[tool.setuptools.dynamic]
+# The version lives only in src/devsweep/__init__.py.
+version = {attr = "devsweep.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]

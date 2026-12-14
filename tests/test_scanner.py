@@ -100,6 +100,15 @@ def test_ignore_file_and_cli_excludes_apply(tmp_path: Path) -> None:
     assert len(result.skipped) >= 2
 
 
+def test_exclude_reports_excluded_directories_but_not_plain_files(tmp_path: Path) -> None:
+    write(tmp_path / "app" / "package.json", "{}")
+    write(tmp_path / "app" / ".gitignore", "dist\n")
+    (tmp_path / "app" / "node_modules").mkdir()
+    result = scan(tmp_path, older_than=0, excludes=("app/*",))
+    assert not result.items
+    assert [entry.path.name for entry in result.skipped] == ["node_modules"]
+
+
 def test_project_activity_excludes_target_and_recent_project_is_skipped(tmp_path: Path) -> None:
     write(tmp_path / "package.json", "{}")
     (tmp_path / "node_modules").mkdir()
@@ -254,8 +263,10 @@ def test_empty_unicode_and_space_named_targets_and_sorting(tmp_path: Path) -> No
     assert scanned(tmp_path, older_than=1, sort="age")
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows paths are case-insensitive")
 def test_casefold_ties_have_stable_raw_path_order(tmp_path: Path) -> None:
+    (tmp_path / "Alpha").mkdir()
+    if (tmp_path / "alpha").exists():
+        pytest.skip("filesystem is case-insensitive")
     for name in ("Alpha", "alpha"):
         project = tmp_path / name
         write(project / "package.json", "{}")
@@ -340,8 +351,9 @@ def test_scanner_helpers_cover_git_activity_progress_and_missing_paths(tmp_path:
         types=("not-a-type",),
     )
     assert result.items == []
-    assert counts == [1]
-    assert totals == [1]
+    # Filtered-out types are dropped before sizing, so no progress is reported.
+    assert counts == []
+    assert totals == []
 
 
 def test_scan_root_symlink_and_scandir_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -360,7 +372,7 @@ def test_scan_root_symlink_and_scandir_error(tmp_path: Path, monkeypatch: pytest
     assert any("permission denied" in entry.reason for entry in result.skipped)
 
 
-def test_project_activity_skips_target_symlink_and_size_records_inner_symlink(tmp_path: Path) -> None:
+def test_project_activity_skips_target_symlink_and_counts_inner_symlink(tmp_path: Path) -> None:
     write(tmp_path / "package.json", "{}")
     target = tmp_path / "node_modules"
     target.mkdir()
@@ -371,4 +383,6 @@ def test_project_activity_skips_target_symlink_and_size_records_inner_symlink(tm
     make_old(tmp_path / "package.json")
     result = scan(tmp_path, older_than=1)
     assert result.items
-    assert any(entry.path == target / "link" for entry in result.skipped)
+    # Links inside a target are counted, not reported one skipped row each (#18).
+    assert result.items[0].internal_links == 1
+    assert not any(entry.path == target / "link" for entry in result.skipped)

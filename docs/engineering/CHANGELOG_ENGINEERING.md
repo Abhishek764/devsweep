@@ -1,5 +1,41 @@
 # Engineering changelog
 
+## 2026-11-18 - Milestone 4 packaging and first Milestone 5 report
+
+- **Request:** Complete the project and make it a strong tool.
+- **Changes (branch `feat/m1-safety-hardening`):**
+  1. Single-source version (`devsweep.__version__`); `pyproject.toml` reads it dynamically (ADR 0008, #31).
+  2. `devsweep update --source {github,pypi}`; default stays `github` until a release newer than PyPI 0.2.0; pip fallback drops `--user` inside a virtualenv (ADR 0008, #32).
+  3. npm launcher in `npm/`: pure Python-runtime resolver plus a thin forwarder, no cleanup logic (ADR 0008).
+  4. Release workflow gates on tests, `twine check --strict` and an installed-wheel smoke test across Ubuntu/Windows/macOS; tag must match the version. PyPI publish stays manual.
+  5. **New command** `devsweep report`: reclaimable space grouped by ecosystem and project plus the largest targets, text and JSON, read-only. This is the first Milestone 5 (reporting) slice and the "explain" step of discover → explain → plan → clean.
+- **Fixes found while completing M4:** `node --test <dir>` and `node --test "<glob>"` are not portable across Node 18/20/22 on Windows; the launcher tests now run via `node --test` auto-discovery from `npm/` (package script and CI step updated).
+- **Verification (Windows 11, Python 3.11, `.venv`):** `pytest -q` — 132 passed, 4 skipped (was 126/4). `ruff check .` passed. `python -m build` produced `devsweep-0.3.0` from the dynamic version. `npm test` — 9 passed. Manual `report` smoke on a synthetic workspace showed correct ecosystem/project/largest grouping and left files in place.
+- **Not verified:** Linux/macOS locally; CI on the branch (not pushed); PyPI ownership and a real `--source pypi` install (blocked on ADR 0005).
+
+## 2026-11-05 - Assessment and Milestone 1 safety hardening
+
+- **Request:** Audit the repository against the product vision, then implement the next milestone in small verifiable stages.
+- **Assessment:** [ASSESSMENT.md](ASSESSMENT.md) (capabilities, strengths, weaknesses, safety/functional/performance/packaging gaps, roadmap). Roadmap rewritten as M1–M6 in [ROADMAP.md](ROADMAP.md).
+- **Changes (one commit each, branch `feat/m1-safety-hardening`):**
+  1. `yes`/`force` never read from config; warning when present (ADR 0002).
+  2. Global cache path validation before listing and deletion; `--tool`, `--all`, numbered prompt; `caches --yes` alone exits 2; thumbnails removed (ADR 0003).
+  3. `protect.py`: refuse targets containing `.git`, the active Python environment, or the current directory; scanner reports them as protected.
+  4. Filesystem boundary via `st_dev`; `--cross-filesystems` on `scan`/`clean` (ADR 0004).
+  5. Links inside targets counted as `Target.internal_links` instead of skipped rows (#18).
+  6. Test helper falls back to Windows junctions; this exposed and fixed an unchecked symlinked cache base.
+  - Also: removed `AUDIT_REPORT.md` (superseded by these records); ADR 0005 records maintainer ownership of PyPI `devsweep`.
+- **Behavior changes:** listed under *Unreleased* in `CHANGELOG.md` (two are breaking for scripts: config `yes`/`force`, `caches --yes`).
+- **Verification (Windows 11, Python 3.11, fresh `.venv`):** `pytest -q -rs` — 96 passed, 4 skipped (was 68 passed, 10 skipped). `ruff check .` passed. Manual smoke on scratch fixtures: config `yes = true` + `clean` deleted nothing and warned; `caches --yes` exited 2; JSON cache listing unchanged in shape apart from new `rejected`.
+- **Not verified:** Linux/macOS locally; CI on the branch (not pushed); the extra `stat` per directory is unbenchmarked; PyPI ownership.
+
+### Handoff
+
+- **Branch:** `feat/m1-safety-hardening` off `main` @ `01b32a4`; 8 local commits, nothing pushed.
+- **New code:** `src/devsweep/protect.py`; `caches.validate_cache_path`, `discover_caches`, `select_caches`, `RejectedCache`; `platform_utils.device_id`; `sizes.SYMLINK_SKIPPED`; `scan(..., cross_filesystems=)`, `clean(..., cross_filesystems=)`; CLI `--tool`, `--all`, `--cross-filesystems`; `cli.CLI_ONLY_KEYS`.
+- **Next:** push branch and confirm Ubuntu/Windows CI (needs approval); then M2 (target evidence, risk tiers, `plan --out`/`clean --plan`, JSON schema version, exit codes). Open safety items: #11 race, #10 content detection, #23 Docker preview.
+- **Pending maintainer actions:** review breaking changes; confirm PyPI ownership and what 0.2.0 was built from.
+
 ## 2026-10-30 - Make Windows self-update reliable
 
 - **Problem:** A running uv-managed `devsweep.exe` cannot replace its own tool environment because Windows locks the active `Scripts` directory. The old updater then fell back to an environment without pip.
