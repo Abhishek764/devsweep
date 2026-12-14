@@ -45,6 +45,9 @@ Safety hardening (Milestone 1). Several defaults are stricter:
   listed one by one as skipped.
 - An `--exclude` or `.devsweepignore` pattern that matches plain files no
   longer lists each file as skipped; only excluded directories are reported.
+- An unknown `--type` name (on the command line or in `config.toml`) is an
+  error (exit 2) that lists the known types, instead of silently matching
+  nothing.
 
 ## 0.1.0 - 2026-10-21
 

@@ -171,3 +171,9 @@ def test_config_yes_does_not_prune_docker(monkeypatch: pytest.MonkeyPatch) -> No
     assert main(["docker"]) == 0
 
     assert calls == [False]
+
+
+def test_unknown_target_type_is_rejected(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["scan", os.fspath(project), "--type", "nonsense"]) == 2
+    err = capsys.readouterr().err
+    assert "nonsense" in err and "node_modules" in err

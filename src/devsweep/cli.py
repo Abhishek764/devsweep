@@ -47,6 +47,7 @@ from .platform_utils import is_dangerous_root, is_symlink_or_reparse, path_key, 
 from .report import GroupSummary, Report, build_report
 from .scanner import ScanResult, Target, scan
 from .sizes import parse_size
+from .targets import TARGET_REGISTRY
 from .updater import DEFAULT_SOURCE, SOURCES, UpdateError, update
 
 # Exit codes are part of the command-line contract (see README).
@@ -175,6 +176,10 @@ def _effective(args: argparse.Namespace, config: dict[str, Any]) -> dict[str, An
         types = (types,)
     if isinstance(excludes, str):
         excludes = (excludes,)
+    known_types = sorted({spec.type for spec in TARGET_REGISTRY})
+    unknown_types = sorted(set(types or ()) - set(known_types))
+    if unknown_types:
+        raise ValueError(f"unknown target type(s): {', '.join(unknown_types)}; known types: {', '.join(known_types)}")
     return {
         "older_than": _duration(str(older)),
         "min_size": parse_size(str(min_size)) if min_size else 0,
