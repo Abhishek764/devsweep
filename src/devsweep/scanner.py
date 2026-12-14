@@ -217,6 +217,7 @@ def scan(
     force: bool = False,
     sort: str = "size",
     cross_filesystems: bool = False,
+    protected_paths: tuple[Path, ...] = (),
     now: float | None = None,
     progress: Callable[[int], None] | None = None,
     progress_start: Callable[[int], None] | None = None,
@@ -311,7 +312,7 @@ def scan(
     for (spec, target_path, project), size, links in sized:
         if size < min_size:
             continue
-        protected = protected_reason(target_path)
+        protected = protected_reason(target_path, protected_paths=protected_paths)
         if protected:
             result.skipped.append(Skipped(target_path, f"protected: {protected}"))
             continue
