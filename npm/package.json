@@ -1,6 +1,6 @@
 {
   "name": "devsweep-tool",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Safety-first developer storage analysis and cleanup (launcher for the Python devsweep-tool package)",
   "license": "MIT",
   "author": "abhishek764",
