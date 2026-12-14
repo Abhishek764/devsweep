@@ -191,3 +191,14 @@ def test_caches_all_yes_clears_every_listed_cache(tmp_path: Path, monkeypatch: p
 def test_thumbnails_are_not_a_developer_cache(tmp_path: Path) -> None:
     specs = cache_specs(env=_linux_env(tmp_path), platform="linux")
     assert not any(item.tool == "thumbnails" for item in specs)
+
+
+def test_caches_unknown_tool_is_rejected_before_any_discovery(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    def fail(**_: object) -> CacheDiscovery:
+        raise AssertionError("caches must not be discovered for an unknown tool")
+
+    monkeypatch.setattr("devsweep.cli.load_config", lambda: {})
+    monkeypatch.setattr("devsweep.cli.discover_caches", fail)
+    assert main(["caches", "--tool", "nonsense"]) == 2
+    err = capsys.readouterr().err
+    assert "nonsense" in err and "pip" in err

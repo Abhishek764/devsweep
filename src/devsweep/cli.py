@@ -15,6 +15,7 @@ from .caches import (
     CacheCleanResult,
     CacheEntry,
     RejectedCache,
+    cache_specs,
     clean_caches,
     discover_caches,
 )
@@ -625,6 +626,11 @@ def _handle_caches(args: argparse.Namespace, settings: dict[str, Any]) -> int:
     select_all = bool(getattr(args, "all", False))
     if settings["yes"] and not tools and not select_all:
         write_line(sys.stderr, "Error: caches --yes needs --tool NAME (repeatable) or --all; nothing was deleted.")
+        return EXIT_USAGE
+    known_tools = sorted({spec.tool for spec in cache_specs(include_maven=True, include_nuget=True)}, key=str.casefold)
+    unknown_tools = sorted({tool for tool in tools if tool.casefold() not in {name.casefold() for name in known_tools}})
+    if unknown_tools:
+        write_line(sys.stderr, f"Error: unknown cache tool(s): {', '.join(unknown_tools)}; known tools: {', '.join(known_tools)}")
         return EXIT_USAGE
     discovery = discover_caches(
         tools=tools,

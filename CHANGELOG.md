@@ -48,6 +48,8 @@ Safety hardening (Milestone 1). Several defaults are stricter:
 - An unknown `--type` name (on the command line or in `config.toml`) is an
   error (exit 2) that lists the known types, instead of silently matching
   nothing.
+- `caches --tool NAME` with an unknown name is an error (exit 2) that lists
+  the known tools, before any cache is read.
 
 ## 0.1.0 - 2026-10-21
 
