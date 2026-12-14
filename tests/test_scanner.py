@@ -263,8 +263,10 @@ def test_empty_unicode_and_space_named_targets_and_sorting(tmp_path: Path) -> No
     assert scanned(tmp_path, older_than=1, sort="age")
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows paths are case-insensitive")
 def test_casefold_ties_have_stable_raw_path_order(tmp_path: Path) -> None:
+    (tmp_path / "Alpha").mkdir()
+    if (tmp_path / "alpha").exists():
+        pytest.skip("filesystem is case-insensitive")
     for name in ("Alpha", "alpha"):
         project = tmp_path / name
         write(project / "package.json", "{}")
