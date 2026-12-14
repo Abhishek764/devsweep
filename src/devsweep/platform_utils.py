@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import errno
 import os
 import shutil
 import sys
@@ -203,6 +204,89 @@ def safe_rmtree(path: Path | str) -> None:
         shutil.rmtree(path, onexc=_read_only_retry_onexc)
     else:
         shutil.rmtree(path, onerror=_read_only_retry_onerror)
+
+
+class TargetChangedError(OSError):
+    """The path no longer leads to the directory that was validated."""
+
+
+_DIRECTORY_FLAGS = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+_HANDLE_RELATIVE_DELETE = (
+    hasattr(os, "O_DIRECTORY")
+    and hasattr(os, "O_NOFOLLOW")
+    and {os.open, os.rmdir, os.unlink} <= os.supports_dir_fd
+    and os.scandir in os.supports_fd
+)
+
+
+def remove_tree_beneath(root: Path, target: Path, expected: tuple[int, int]) -> None:
+    """Delete *target*, a directory strictly below *root*, without following links.
+
+    *expected* is the ``(st_dev, st_ino)`` of the target when it was validated.
+    On POSIX every component from *root* down is opened with ``O_NOFOLLOW``
+    and the tree is removed relative to those handles, so replacing the target
+    or any parent with a link after validation cannot redirect the deletion.
+    Windows has no handle-relative deletion in Python; there every component
+    is re-checked immediately before ``rmtree``, which narrows the window but
+    does not close it.  Raises :class:`TargetChangedError` when the path no
+    longer leads to the validated directory.
+    """
+
+    root = Path(os.path.abspath(os.fspath(root)))
+    target = Path(os.path.abspath(os.fspath(target)))
+    try:
+        parts = target.relative_to(root).parts
+    except ValueError:
+        raise TargetChangedError(f"{target} is not below {root}") from None
+    if not parts or any(part in (os.curdir, os.pardir) for part in parts):
+        raise TargetChangedError(f"{target} is not strictly below {root}")
+    if not _HANDLE_RELATIVE_DELETE:
+        current = root
+        for part in parts:
+            current = current / part
+            if is_symlink_or_reparse(current):
+                raise TargetChangedError(f"{current} is a symlink or junction")
+        info = os.stat(to_extended_path(target), follow_symlinks=False)
+        if (info.st_dev, info.st_ino) != expected:
+            raise TargetChangedError(f"{target} was replaced after validation")
+        safe_rmtree(to_extended_path(target))
+        return
+
+    handles = [os.open(root, _DIRECTORY_FLAGS)]
+    try:
+        for part in parts:
+            try:
+                handles.append(os.open(part, _DIRECTORY_FLAGS, dir_fd=handles[-1]))
+            except OSError as exc:
+                if exc.errno in (errno.ELOOP, errno.ENOTDIR, errno.ENOENT):
+                    raise TargetChangedError(f"{target} no longer leads to a real directory: {exc}") from exc
+                raise
+        info = os.fstat(handles[-1])
+        if (info.st_dev, info.st_ino) != expected:
+            raise TargetChangedError(f"{target} was replaced after validation")
+        try:
+            _clear_directory(handles[-1])
+        except RecursionError:
+            raise OSError(f"{target} is nested too deeply to delete safely") from None
+        os.rmdir(parts[-1], dir_fd=handles[-2])
+    finally:
+        for handle in reversed(handles):
+            os.close(handle)
+
+
+def _clear_directory(handle: int) -> None:
+    with os.scandir(handle) as entries:
+        children = [(entry.name, entry.is_dir(follow_symlinks=False)) for entry in entries]
+    for name, is_directory in children:
+        if not is_directory:
+            os.unlink(name, dir_fd=handle)
+            continue
+        child = os.open(name, _DIRECTORY_FLAGS, dir_fd=handle)
+        try:
+            _clear_directory(child)
+        finally:
+            os.close(child)
+        os.rmdir(name, dir_fd=handle)
 
 
 def error_text(exc: BaseException) -> str:
