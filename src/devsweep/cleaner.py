@@ -8,12 +8,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .platform_utils import (
+    TargetChangedError,
     device_id,
     is_dangerous_root,
     is_strict_descendant,
     is_symlink_or_reparse,
-    safe_rmtree,
-    to_extended_path,
+    remove_tree_beneath,
 )
 from .protect import protected_reason
 from .scanner import Target
@@ -192,10 +192,13 @@ def clean(
             result.skipped.append(CleanFailure(item.path, "already gone, skipped" if "disappeared" in reason else reason))
             continue
         try:
-            safe_rmtree(to_extended_path(item.path))
+            remove_tree_beneath(scan_root, item.path, (identity.st_dev, identity.st_ino))
         except KeyboardInterrupt:
             raise
-        except (OSError, PermissionError) as exc:
+        except TargetChangedError:
+            result.skipped.append(CleanFailure(item.path, "target changed after validation"))
+            continue
+        except OSError as exc:
             message = "in use, skipped" if isinstance(exc, PermissionError) else (str(exc) or exc.__class__.__name__)
             result.failures.append(CleanFailure(item.path, message))
             continue

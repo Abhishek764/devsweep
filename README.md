@@ -281,7 +281,11 @@ Safety is the primary feature. The following rules are enforced:
    symlinks using both link checks and the Windows reparse-point attribute.
 3. **Deletion stays below the scan root.** Real paths are checked again before
    deletion and the target must be a strict descendant of the root. Windows
-   comparisons normalize separators, drive letters, and case.
+   comparisons normalize separators, drive letters, and case. On Linux and
+   macOS the deletion itself walks down from the scan root through directory
+   handles that never follow links, so swapping the target or a parent for a
+   link after the check cannot redirect it; Windows re-checks every path
+   component immediately before deleting.
 4. **Dangerous roots are refused.** Clean refuses `/`, the home directory,
    drive roots, `/usr`, `/etc`, `/bin`, `/var`, `C:\Windows`, `C:\Program
    Files`, and their protected descendants unless the explicit
