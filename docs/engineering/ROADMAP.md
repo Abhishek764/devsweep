@@ -34,7 +34,7 @@ Updated 2026-11-05 from [ASSESSMENT.md](ASSESSMENT.md). GitHub is authoritative 
 - Single version source; next version > 0.2.0 (ADR 0005); reconcile PyPI 0.2.0.
 - Release gated on tests (Linux, Windows, macOS), `twine check`, installed-wheel smoke test; SHA-pinned actions; PyPI trusted publishing (approval required).
 - `update` installs released versions from PyPI instead of `main`.
-- Verify `pip install devsweep` and `uv tool install devsweep` in clean environments.
+- Verify `pip install devsweep-tool` and `uv tool install devsweep-tool` in clean environments.
 - npm: ADR on a thin launcher (Python discovery, `pipx`/`uv` bootstrap, argument forwarding) versus documenting `uvx devsweep`. No second cleanup engine.
 
 ## M5 — Reporting and history

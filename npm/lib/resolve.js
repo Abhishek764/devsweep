@@ -7,7 +7,10 @@
 // arguments. Every function here is pure apart from the injected `probe` and
 // `which`, so the order of preference can be tested without real installs.
 
+// The import package and command are devsweep; the PyPI distribution that
+// provides them is devsweep-tool.
 const PACKAGE = 'devsweep';
+const DISTRIBUTION = 'devsweep-tool';
 
 /**
  * Python interpreters to try, most specific first.
@@ -57,7 +60,7 @@ function resolveLaunch({ version, env, platform, probe, which }) {
   }
 
   // 3. A tool runner that can fetch the matching release from PyPI.
-  const spec = `${PACKAGE}==${version}`;
+  const spec = `${DISTRIBUTION}==${version}`;
   if (which('uvx')) {
     return { command: 'uvx', args: ['--from', spec, PACKAGE] };
   }
@@ -78,12 +81,12 @@ function resolveLaunch({ version, env, platform, probe, which }) {
 }
 
 const INSTALL_HELP = [
-  'DevSweep needs Python 3.9+ and the Python package "devsweep".',
+  'DevSweep needs Python 3.9+ and the Python package "devsweep-tool".',
   'Install one of:',
-  '  uv tool install devsweep      (https://docs.astral.sh/uv/)',
-  '  pipx install devsweep',
-  '  python -m pip install devsweep',
-  'or set DEVSWEEP_PYTHON to a Python interpreter that has devsweep installed.',
+  '  uv tool install devsweep-tool      (https://docs.astral.sh/uv/)',
+  '  pipx install devsweep-tool',
+  '  python -m pip install devsweep-tool',
+  'or set DEVSWEEP_PYTHON to a Python interpreter that has devsweep-tool installed.',
 ].join('\n');
 
 module.exports = { INSTALL_HELP, PACKAGE, pythonCandidates, resolveLaunch };

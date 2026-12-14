@@ -30,12 +30,12 @@ test('windows tries the py launcher first', () => {
 
 test('uvx is pinned to the npm version', () => {
   const launch = resolveLaunch({ ...base, which: (name) => name === 'uvx' });
-  assert.deepEqual(launch, { command: 'uvx', args: ['--from', 'devsweep==0.3.0', 'devsweep'] });
+  assert.deepEqual(launch, { command: 'uvx', args: ['--from', 'devsweep-tool==0.3.0', 'devsweep'] });
 });
 
 test('pipx is used when uvx is missing', () => {
   const launch = resolveLaunch({ ...base, which: (name) => name === 'pipx' });
-  assert.deepEqual(launch, { command: 'pipx', args: ['run', '--spec', 'devsweep==0.3.0', 'devsweep'] });
+  assert.deepEqual(launch, { command: 'pipx', args: ['run', '--spec', 'devsweep-tool==0.3.0', 'devsweep'] });
 });
 
 test('mismatched installed version is a warned fallback', () => {

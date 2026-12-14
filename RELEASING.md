@@ -46,8 +46,10 @@ to any registry.**
 PyPI uploads use GitHub's trusted publishing, gated behind a `pypi`
 environment with a required reviewer:
 
-1. Configure PyPI trusted publishing for this repository and create a GitHub
-   environment named `pypi` with yourself as a required reviewer (one time).
+1. One time: on PyPI, add a trusted publisher for the project `devsweep-tool`
+   (owner `Abhishek764`, repository `devsweep`, workflow `release.yml`,
+   environment `pypi`), and create a GitHub environment named `pypi` with
+   yourself as a required reviewer.
 2. Run the `Release` workflow via **Actions → Release → Run workflow** and set
    the `publish` input to the exact version (e.g. `0.3.0`).
 3. Approve the `publish-pypi` job when prompted.
@@ -56,12 +58,12 @@ The job re-checks that the requested version matches the package version
 before uploading. After it finishes, verify a clean install:
 
 ```bash
-pipx install devsweep==X.Y.Z
-uv tool install devsweep==X.Y.Z
-uvx --from devsweep==X.Y.Z devsweep --version
+pipx install devsweep-tool==X.Y.Z
+uv tool install devsweep-tool==X.Y.Z
+uvx --from devsweep-tool==X.Y.Z devsweep --version
 ```
 
-Once a PyPI release greater than 0.2.0 exists, flip `DEFAULT_SOURCE` to
+Once the first `devsweep-tool` release is on PyPI, flip `DEFAULT_SOURCE` to
 `"pypi"` in `src/devsweep/updater.py` so `devsweep update` tracks releases
 instead of `main` (ADR 0008).
 
@@ -81,9 +83,9 @@ npm publish --access public
 the same published package — no separate publish step:
 
 ```bash
-npm install -g devsweep@X.Y.Z
-pnpm add -g devsweep@X.Y.Z
-yarn global add devsweep@X.Y.Z
+npm install -g devsweep-tool@X.Y.Z
+pnpm add -g devsweep-tool@X.Y.Z
+yarn global add devsweep-tool@X.Y.Z
 ```
 
 ## 4. Post-release checklist
@@ -92,4 +94,4 @@ yarn global add devsweep@X.Y.Z
 - [ ] `pip`/`uv` install the new version from PyPI.
 - [ ] `npm`/`pnpm` install the new launcher and it runs.
 - [ ] `CHANGELOG.md` moved the entry from *Unreleased* to the new version.
-- [ ] If this is the first release > 0.2.0, `DEFAULT_SOURCE` is now `"pypi"`.
+- [ ] If this is the first `devsweep-tool` release, `DEFAULT_SOURCE` is now `"pypi"`.

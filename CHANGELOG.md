@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 - 2026-12-14
+
+Changed:
+
+- The PyPI and npm package is now `devsweep-tool`, because the PyPI name
+  `devsweep` belongs to an unrelated project. The command is still `devsweep`.
+  `update --source pypi` and the npm launcher fetch `devsweep-tool`.
+
 ## 0.3.0 - 2026-12-14
 
 New:

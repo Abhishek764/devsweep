@@ -26,8 +26,8 @@ def test_uv_update_is_deferred_when_the_running_tool_needs_replacement(
 def test_pypi_source_installs_the_released_package(monkeypatch) -> None:
     monkeypatch.setattr(updater, "_in_virtualenv", lambda: True)
     commands = updater._commands(lambda name: "/bin/" + name, source="pypi")
-    assert commands[0] == ["pipx", "install", "--force", "devsweep"]
-    assert commands[1][-1] == "devsweep"
+    assert commands[0] == ["pipx", "install", "--force", "devsweep-tool"]
+    assert commands[1][-1] == "devsweep-tool"
     assert "--user" not in commands[2]
 
 

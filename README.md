@@ -36,7 +36,19 @@ The first `clean` invocation is a preview. Nothing is removed unless you use
 
 `devsweep` requires Python 3.9 or newer. Python 3.9 and 3.10 install the small
 `tomli` compatibility dependency for TOML configuration; Python 3.11 and newer
-use the standard library. The commands below install the current GitHub version.
+use the standard library.
+
+Releases are published to PyPI as **`devsweep-tool`**. The PyPI name `devsweep`
+belongs to an unrelated project. Whichever way you install it, the command is
+`devsweep`.
+
+```bash
+pipx install devsweep-tool
+uv tool install devsweep-tool
+uvx --from devsweep-tool devsweep scan .
+```
+
+The commands below install the current GitHub version instead.
 
 ### Linux and Windows
 
@@ -49,8 +61,7 @@ uvx --from git+https://github.com/abhishek764/devsweep devsweep scan .
 Use either `pipx` or `uv tool install` for a persistent installation. `uvx`
 runs the command without installing it permanently.
 
-Once the package is published to PyPI, `pip install devsweep`,
-`uv tool install devsweep`, and `uvx devsweep` install the released version.
+`python -m pip install devsweep-tool` also works inside a virtual environment.
 
 ### npm, pnpm, and yarn
 
@@ -59,8 +70,8 @@ has DevSweep, or bootstraps one through `uvx`/`pipx`, and forwards every
 argument and the exit code). Python 3.9+ is still required.
 
 ```bash
-npm install -g devsweep      # or: pnpm add -g devsweep / yarn global add devsweep
-npx devsweep scan .          # run once without a global install
+npm install -g devsweep-tool   # or: pnpm add -g devsweep-tool / yarn global add devsweep-tool
+npx devsweep-tool scan .       # run once without a global install
 ```
 
 The installers pass through the package manager's native download progress

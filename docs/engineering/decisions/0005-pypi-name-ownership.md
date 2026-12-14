@@ -1,7 +1,7 @@
 # 0005: The PyPI `devsweep` project belongs to this repository
 
 - **Date:** 2026-11-05
-- **Status:** accepted (maintainer-asserted; verify before release)
+- **Status:** superseded by [0011](0011-distribution-name-devsweep-tool.md): the ownership check failed
 - **Supersedes:** the "distribution name collision / release blocker" notes for [#27](https://github.com/Abhishek764/devsweep/issues/27) in CHANGELOG_ENGINEERING (2026-10-30), ISSUE_TRACKER and ROADMAP. Those entries are kept as history.
 
 ## Context

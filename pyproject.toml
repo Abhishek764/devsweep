@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "devsweep"
+name = "devsweep-tool"
 dynamic = ["version"]
 description = "Safety-first developer storage analysis and cleanup: find, explain and safely reclaim space used by build output, dependencies and caches"
 readme = "README.md"
