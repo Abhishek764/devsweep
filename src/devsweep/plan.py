@@ -38,6 +38,7 @@ class PlanItem:
     size: int
     device: int
     inode: int
+    ctime_ns: int
     ecosystem: str = ""
     risk: str = ""
     evidence: tuple[str, ...] = ()
@@ -80,6 +81,7 @@ def build_plan(root: Path, targets: list[Target], policy: PlanPolicy, *, now: fl
                 size=target.size,
                 device=info.st_dev,
                 inode=info.st_ino,
+                ctime_ns=info.st_ctime_ns,
                 ecosystem=target.ecosystem,
                 risk=target.risk,
                 evidence=target.evidence,
@@ -109,6 +111,7 @@ def plan_to_dict(plan: CleanPlan) -> dict[str, Any]:
                 "size": item.size,
                 "device": item.device,
                 "inode": item.inode,
+                "ctime_ns": item.ctime_ns,
                 "ecosystem": item.ecosystem,
                 "risk": item.risk,
                 "evidence": list(item.evidence),
@@ -163,6 +166,7 @@ def plan_from_dict(data: Any) -> CleanPlan:
                 size=_require(raw, "size", int),
                 device=_require(raw, "device", int),
                 inode=_require(raw, "inode", int),
+                ctime_ns=_require(raw, "ctime_ns", int),
                 ecosystem=str(raw.get("ecosystem", "")),
                 risk=str(raw.get("risk", "")),
                 evidence=tuple(evidence),
@@ -213,7 +217,9 @@ def stale_reason(item: PlanItem, policy: PlanPolicy, *, now: float | None = None
         return "already gone"
     except OSError as exc:
         return str(exc) or exc.__class__.__name__
-    if (info.st_dev, info.st_ino) != (item.device, item.inode):
+    # Linux reuses inode numbers, so a directory replaced after the plan can
+    # match device and inode; its change time still differs.
+    if (info.st_dev, info.st_ino, info.st_ctime_ns) != (item.device, item.inode, item.ctime_ns):
         return "target was replaced since the plan was made"
     status = repository_status(item.project)
     if status == "dirty" and not policy.force:

@@ -26,7 +26,7 @@ Executing a plan treats the file as untrusted:
 
 1. Parse strictly (types, absolute paths, known kind/version); otherwise exit 2.
 2. Refuse plans older than 7 days or dated in the future, plans for a different root, and dangerous roots.
-3. Per item, mark stale when the path is gone, its device/inode changed, its repository is now dirty/unknown, or its project became active within the plan's `older_than`.
+3. Per item, mark stale when the path is gone, its device, inode or change time (`st_ctime_ns`) changed (Linux reuses inode numbers, so device and inode alone cannot detect a replaced directory), its repository is now dirty/unknown, or its project became active within the plan's `older_than`.
 4. Pass the remaining items to the normal `cleaner.clean()`, which re-checks containment, markers, protection, filesystem device, links and identity.
 
 **Contracts.** Exit codes 0/1/2/130 are constants in `cli.py` and documented in the README. Every JSON document starts with `schema_version: 1`; adding fields does not bump it. Target JSON adds `absolute_path`, `ecosystem`, `risk`, `evidence`. The clean preview is numbered; `docker` lists its exact prune commands and effects.

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import shutil
@@ -119,6 +120,15 @@ def test_replaced_target_is_stale(tmp_path: Path, capsys: pytest.CaptureFixture[
     assert payload["deleted"] == []
     assert "replaced" in payload["skipped"][0]["reason"]
     assert (target / "new.js").exists()
+
+
+def test_reused_inode_with_a_new_change_time_is_stale(tmp_path: Path) -> None:
+    # Linux often gives a replacement directory the inode number of the one it
+    # replaced, so device and inode alone cannot prove the target is unchanged.
+    _project(tmp_path)
+    plan = build_plan(tmp_path, scan(tmp_path).items, PlanPolicy(older_than=30 * 86400))
+    item = dataclasses.replace(plan.items[0], ctime_ns=plan.items[0].ctime_ns - 1)
+    assert stale_reason(item, plan.policy) == "target was replaced since the plan was made"
 
 
 def test_project_activity_after_plan_makes_item_stale(tmp_path: Path) -> None:
