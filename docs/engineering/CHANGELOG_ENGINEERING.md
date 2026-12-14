@@ -3,7 +3,7 @@
 ## 2026-12-14 - Verification fixes, #11 deletion race and #10 persistent data
 
 - **Request:** Make the project runnable and complete, open the PR, then close #11 and #10.
-- **Changes (branch `feat/m1-safety-hardening`, PR #48):**
+- **Changes:** PR #48 (items 1-2) and branch `fix/delete-race-and-protected-data` (items 3-4):
   1. Fixes from exercising the CLI: excluded plain files were listed as skipped; unknown `--type`/`--tool` names matched nothing with exit 0; `caches --tool` sized every cache before filtering (over 120 s locally, now 0.4 s); the npm tarball had no LICENSE.
   2. Fixes from CI: `clean --plan` deleted a replaced target on Linux because inode numbers are reused (plan items now record `st_ctime_ns`); a case-sensitivity test assumed every non-Windows filesystem is case-sensitive; the macOS smoke test ran under `/var`, which `clean` refuses.
   3. #11: deletion walks down from the scan root through `O_NOFOLLOW` directory handles (ADR 0009). On Linux a parent swapped for a link after validation made a path-based `rmtree` delete data outside the root; `remove_tree_beneath` refuses it. Global caches use the same mechanism from their base directory.
