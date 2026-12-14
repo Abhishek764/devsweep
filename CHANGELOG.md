@@ -53,6 +53,10 @@ Safety hardening (Milestone 1). Several defaults are stricter:
 - Deletion runs through directory handles opened without following links from
   the scan root down (Linux, macOS), so a target or parent replaced by a link
   after validation is skipped instead of redirecting the deletion (#11).
+- A target that holds database or backup data (SQLite, PostgreSQL,
+  MySQL/MariaDB, MongoDB, Redis, `.bak`/`.backup`/`.dump`, Docker volume data)
+  is protected, checked at scan time and again before deletion. `protect` in
+  `config.toml` lists further paths to keep (#10).
 
 ## 0.1.0 - 2026-10-21
 

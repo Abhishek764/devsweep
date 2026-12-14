@@ -177,6 +177,13 @@ def _effective(args: argparse.Namespace, config: dict[str, Any]) -> dict[str, An
         types = (types,)
     if isinstance(excludes, str):
         excludes = (excludes,)
+    protect = config.get("protect", ())
+    if isinstance(protect, str):
+        protect = (protect,)
+    protected_paths = tuple(Path(str(value)).expanduser() for value in protect)
+    relative = [os.fspath(path) for path in protected_paths if not path.is_absolute()]
+    if relative:
+        raise ValueError(f"protect paths in config.toml must be absolute: {', '.join(relative)}")
     known_types = sorted({spec.type for spec in TARGET_REGISTRY})
     unknown_types = sorted(set(types or ()) - set(known_types))
     if unknown_types:
@@ -186,6 +193,7 @@ def _effective(args: argparse.Namespace, config: dict[str, Any]) -> dict[str, An
         "min_size": parse_size(str(min_size)) if min_size else 0,
         "types": tuple(types or ()),
         "excludes": tuple(excludes or ()),
+        "protect": protected_paths,
         "sort": _config_value(args, config, "sort", "size"),
         "force": bool(_config_value(args, config, "force", False)),
         "no_color": bool(_config_value(args, config, "no_color", False)),
@@ -456,6 +464,7 @@ def _run_scan(args: argparse.Namespace, settings: dict[str, Any], root: Path) ->
             force=settings["force"],
             sort=settings["sort"],
             cross_filesystems=getattr(args, "cross_filesystems", False),
+            protected_paths=settings["protect"],
             progress=progress,
             progress_start=progress_start,
         )
@@ -552,9 +561,9 @@ def _handle_clean_plan(args: argparse.Namespace, settings: dict[str, Any], plan_
     colors = Colors(sys.stdout, settings["no_color"])
     try:
         if settings["yes"]:
-            result = clean(root, fresh, yes=True, allow_dangerous=allow_dangerous, cross_filesystems=plan.policy.cross_filesystems)
+            result = clean(root, fresh, yes=True, allow_dangerous=allow_dangerous, cross_filesystems=plan.policy.cross_filesystems, protected_paths=settings["protect"])
         else:
-            result = clean(root, fresh, allow_dangerous=allow_dangerous, cross_filesystems=plan.policy.cross_filesystems)
+            result = clean(root, fresh, allow_dangerous=allow_dangerous, cross_filesystems=plan.policy.cross_filesystems, protected_paths=settings["protect"])
     except CleanSafetyError as exc:
         write_line(sys.stderr, f"Error: {exc}")
         return EXIT_USAGE
@@ -588,7 +597,7 @@ def _handle_clean(args: argparse.Namespace, settings: dict[str, Any]) -> int:
         return EXIT_OK
 
     # Always show the exact plan before asking for confirmation.
-    planned_result = clean(root, scan_result.items, allow_dangerous=allow_dangerous, cross_filesystems=cross_filesystems)
+    planned_result = clean(root, scan_result.items, allow_dangerous=allow_dangerous, cross_filesystems=cross_filesystems, protected_paths=settings["protect"])
     if not settings["json"] or not settings["yes"]:
         _print_clean(planned_result, root, settings, colors, True)
     selection: list[int] | None = None
@@ -606,6 +615,7 @@ def _handle_clean(args: argparse.Namespace, settings: dict[str, Any]) -> int:
             selection=selection,
             allow_dangerous=allow_dangerous,
             cross_filesystems=cross_filesystems,
+            protected_paths=settings["protect"],
         )
     except CleanSafetyError as exc:
         write_line(sys.stderr, f"Error: {exc}")
