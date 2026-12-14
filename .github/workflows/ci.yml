@@ -43,6 +43,10 @@ jobs:
       - run: python -m twine check --strict dist/*
       - name: Install the wheel in a clean environment and smoke-test it
         shell: bash
+        # macOS puts the default temp dir under /var, which clean refuses as a
+        # system directory; the runner's temp dir is a normal user location.
+        env:
+          TMPDIR: ${{ runner.temp }}
         run: python scripts/smoke_install.py dist
 
   npm-launcher:
