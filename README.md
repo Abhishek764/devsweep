@@ -14,18 +14,18 @@ of guessing.
 ```text
 $ devsweep scan . --older-than 30d
 Reclaimable project folders
-TYPE          SIZE    PROJECT       LAST ACTIVITY  PATH
-------------  ------  ------------  -------------  ---------------------
-node_modules  1.4 GB  example-app   47 days ago    packages/app/node_modules
-venv          184 MB  tools         3 months ago   tools/.venv
+#  TYPE          RISK       SIZE      PROJECT      LAST ACTIVITY  PATH
+-  ------------  ---------  --------  -----------  -------------  -------------------------
+1  node_modules  expensive  1.4 GB    example-app  47 days ago    packages/app/node_modules
+2  venv          expensive  184.0 MB  tools        3 months ago   tools/.venv
 Total reclaimable: 1.6 GB
 Skipped: 1
 
 $ devsweep clean . --older-than 30d
 Would delete:
-- packages/app/node_modules (1.4 GB)
-- tools/.venv (184 MB)
-Total space that would be freed: 1.6 GB
+  1. packages/app/node_modules (1.4 GB) [expensive]
+  2. tools/.venv (184.0 MB) [expensive]
+Total space that would be freed (estimate): 1.6 GB
 Skipped: 0; failures: 0
 ```
 
