@@ -108,7 +108,7 @@ def test_clean_handles_invalid_roots_and_delete_failures(tmp_path: Path, monkeyp
     item = scan(tmp_path, older_than=1).items[0]
     with pytest.raises(CleanSafetyError):
         clean(tmp_path / "missing", [item])
-    monkeypatch.setattr("devsweep.cleaner.safe_rmtree", lambda *args, **kwargs: (_ for _ in ()).throw(PermissionError("locked")))
+    monkeypatch.setattr("devsweep.cleaner.remove_tree_beneath", lambda *args, **kwargs: (_ for _ in ()).throw(PermissionError("locked")))
     result = clean(tmp_path, [item], yes=True)
     assert result.failures[0].reason == "in use, skipped"
     assert target.exists()
@@ -147,3 +147,33 @@ def test_clean_rejects_target_authorized_by_external_project_marker(tmp_path: Pa
 def test_read_only_retry_is_conservative_on_linux() -> None:
     with pytest.raises(OSError):
         _read_only_retry_onerror(lambda _: None, "missing", (None, OSError("no"), None))
+
+
+def test_parent_swapped_for_a_link_after_validation_deletes_nothing_outside(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "root"
+    project = root / "app"
+    project.mkdir(parents=True)
+    setup_target(project)
+    item = scan(root, older_than=1).items[0]
+    outside = tmp_path / "outside" / "node_modules"
+    outside.mkdir(parents=True)
+    (outside / "keep.txt").write_text("keep", encoding="utf-8")
+
+    from devsweep import cleaner
+
+    real_remove = cleaner.remove_tree_beneath
+
+    def swap_then_remove(root_path: Path, target: Path, expected: tuple[int, int]) -> None:
+        # The attacker wins the race: validation is done, deletion not yet.
+        shutil.rmtree(project)
+        if not try_create_symlink(project, outside.parent, target_is_directory=True):
+            pytest.skip("directory links are unavailable")
+        real_remove(root_path, target, expected)
+
+    monkeypatch.setattr("devsweep.cleaner.remove_tree_beneath", swap_then_remove)
+    result = clean(root, [item], yes=True)
+    assert result.deleted == []
+    assert result.skipped[0].reason == "target changed after validation"
+    assert (outside / "keep.txt").exists()

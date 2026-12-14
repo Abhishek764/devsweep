@@ -1,5 +1,17 @@
 # Engineering changelog
 
+## 2026-12-14 - Verification fixes, #11 deletion race and #10 persistent data
+
+- **Request:** Make the project runnable and complete, open the PR, then close #11 and #10.
+- **Changes:** PR #48 (items 1-2) and branch `fix/delete-race-and-protected-data` (items 3-4):
+  1. Fixes from exercising the CLI: excluded plain files were listed as skipped; unknown `--type`/`--tool` names matched nothing with exit 0; `caches --tool` sized every cache before filtering (over 120 s locally, now 0.4 s); the npm tarball had no LICENSE.
+  2. Fixes from CI: `clean --plan` deleted a replaced target on Linux because inode numbers are reused (plan items now record `st_ctime_ns`); a case-sensitivity test assumed every non-Windows filesystem is case-sensitive; the macOS smoke test ran under `/var`, which `clean` refuses.
+  3. #11: deletion walks down from the scan root through `O_NOFOLLOW` directory handles (ADR 0009). On Linux a parent swapped for a link after validation made a path-based `rmtree` delete data outside the root; `remove_tree_beneath` refuses it. Global caches use the same mechanism from their base directory.
+  4. #10: targets holding database or backup data are protected, and `protect` paths come from `config.toml` (ADR 0010).
+- **Measured:** `benchmarks/synthetic_scan.py --repos 20 --files 2000 --repeat 5 --no-git` on WSL Ubuntu, Python 3.12 (220 targets, 40,400 files), minimum per round: before #10 3.87 s / 4.16 s, after 3.99 s / 3.88 s. The name-only content walk is within run-to-run noise next to the stat-per-file sizing walk.
+- **Verification:** Windows 11 Python 3.9/3.11/3.13 and WSL Ubuntu Python 3.12 test suites; CI on Ubuntu 24.04, Windows and macOS.
+- **Not verified:** a handle-based deletion on Windows (documented limitation, ADR 0009).
+
 ## 2026-11-18 - Milestone 4 packaging and first Milestone 5 report
 
 - **Request:** Complete the project and make it a strong tool.

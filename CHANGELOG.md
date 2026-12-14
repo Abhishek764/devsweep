@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - 2026-12-14
 
 New:
 
@@ -50,6 +50,13 @@ Safety hardening (Milestone 1). Several defaults are stricter:
   nothing.
 - `caches --tool NAME` with an unknown name is an error (exit 2) that lists
   the known tools, before any cache is read.
+- Deletion runs through directory handles opened without following links from
+  the scan root down (Linux, macOS), so a target or parent replaced by a link
+  after validation is skipped instead of redirecting the deletion (#11).
+- A target that holds database or backup data (SQLite, PostgreSQL,
+  MySQL/MariaDB, MongoDB, Redis, `.bak`/`.backup`/`.dump`, Docker volume data)
+  is protected, checked at scan time and again before deletion. `protect` in
+  `config.toml` lists further paths to keep (#10).
 
 ## 0.1.0 - 2026-10-21
 

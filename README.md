@@ -171,8 +171,14 @@ drive root, or protected system directories.
 Scans and cleanups stay on the scan root's filesystem: directories on another
 device (mount points, external or network drives) are skipped and reported.
 Pass `--cross-filesystems` to `scan` or `clean` to include them. Targets that
-contain a `.git` entry, the active Python environment, or the current working
-directory are never removed and are reported as protected.
+contain a `.git` entry, the active Python environment, the current working
+directory, or a path listed under `protect` in the configuration are never
+removed and are reported as protected. Neither is a target that holds
+recognizable database or backup data: an SQLite database (checked by its file
+header), PostgreSQL, MySQL/MariaDB, MongoDB or Redis data files, `.bak`,
+`.backup` or `.dump` backups, or Docker volume data. This is checked during the
+scan and again right before deletion. It is a safety net for common layouts,
+not a guarantee; keep backups of data you cannot recreate.
 
 ### Global caches
 
@@ -281,7 +287,11 @@ Safety is the primary feature. The following rules are enforced:
    symlinks using both link checks and the Windows reparse-point attribute.
 3. **Deletion stays below the scan root.** Real paths are checked again before
    deletion and the target must be a strict descendant of the root. Windows
-   comparisons normalize separators, drive letters, and case.
+   comparisons normalize separators, drive letters, and case. On Linux and
+   macOS the deletion itself walks down from the scan root through directory
+   handles that never follow links, so swapping the target or a parent for a
+   link after the check cannot redirect it; Windows re-checks every path
+   component immediately before deleting.
 4. **Dangerous roots are refused.** Clean refuses `/`, the home directory,
    drive roots, `/usr`, `/etc`, `/bin`, `/var`, `C:\Windows`, `C:\Program
    Files`, and their protected descendants unless the explicit
@@ -412,6 +422,14 @@ no_color = false
 The supported keys correspond to the common flags: `older_than`, `min_size`,
 `types` (or `type`), `exclude`, `sort`, `no_color`, `quiet`, `verbose`, and
 `json`.
+
+`protect` lists absolute paths (`~` is expanded) that DevSweep must never
+remove, on any scan root: a target inside one of them, or containing one, is
+reported as protected. A relative entry is an error.
+
+```toml
+protect = ["~/work/client-db", "/srv/dev-volumes"]
+```
 
 `yes` and `force` are deliberately **not** read from the configuration file.
 Deleting data or overriding dirty-Git protection must be requested on the

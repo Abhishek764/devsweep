@@ -8,12 +8,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .platform_utils import (
+    TargetChangedError,
     device_id,
     is_dangerous_root,
     is_strict_descendant,
     is_symlink_or_reparse,
-    safe_rmtree,
-    to_extended_path,
+    remove_tree_beneath,
 )
 from .protect import protected_reason
 from .scanner import Target
@@ -95,7 +95,9 @@ def _is_current_target(item: Target) -> bool:
         return False
 
 
-def _safe_target(root: Path, item: Target, *, cross_filesystems: bool = False) -> tuple[bool, str]:
+def _safe_target(
+    root: Path, item: Target, *, cross_filesystems: bool = False, protected_paths: tuple[Path, ...] = ()
+) -> tuple[bool, str]:
     try:
         if not os.path.lexists(item.path):
             return False, "target disappeared"
@@ -107,7 +109,7 @@ def _safe_target(root: Path, item: Target, *, cross_filesystems: bool = False) -
             return False, "project root is outside the scan root"
         if not _is_current_target(item):
             return False, "target marker changed or target disappeared"
-        protected = protected_reason(item.path)
+        protected = protected_reason(item.path, protected_paths=protected_paths)
         if protected:
             return False, f"protected: {protected}"
         if not is_strict_descendant(root, item.path):
@@ -129,6 +131,7 @@ def clean(
     selection: str | Iterable[int] | None = None,
     allow_dangerous: bool = False,
     cross_filesystems: bool = False,
+    protected_paths: tuple[Path, ...] = (),
 ) -> CleanResult:
     """Plan or delete scanned items.
 
@@ -163,7 +166,7 @@ def clean(
         if index not in selected:
             result.planned.append(item)
             continue
-        safe, reason = _safe_target(scan_root, item, cross_filesystems=cross_filesystems)
+        safe, reason = _safe_target(scan_root, item, cross_filesystems=cross_filesystems, protected_paths=protected_paths)
         if not safe:
             if "disappeared" in reason:
                 result.skipped.append(CleanFailure(item.path, "already gone, skipped"))
@@ -176,7 +179,7 @@ def clean(
         except OSError:
             result.skipped.append(CleanFailure(item.path, "already gone, skipped"))
             continue
-        safe, reason = _safe_target(scan_root, item, cross_filesystems=cross_filesystems)
+        safe, reason = _safe_target(scan_root, item, cross_filesystems=cross_filesystems, protected_paths=protected_paths)
         try:
             current_identity = item.path.lstat() if safe else None
         except OSError:
@@ -192,10 +195,13 @@ def clean(
             result.skipped.append(CleanFailure(item.path, "already gone, skipped" if "disappeared" in reason else reason))
             continue
         try:
-            safe_rmtree(to_extended_path(item.path))
+            remove_tree_beneath(scan_root, item.path, (identity.st_dev, identity.st_ino))
         except KeyboardInterrupt:
             raise
-        except (OSError, PermissionError) as exc:
+        except TargetChangedError:
+            result.skipped.append(CleanFailure(item.path, "target changed after validation"))
+            continue
+        except OSError as exc:
             message = "in use, skipped" if isinstance(exc, PermissionError) else (str(exc) or exc.__class__.__name__)
             result.failures.append(CleanFailure(item.path, message))
             continue
