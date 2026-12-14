@@ -256,12 +256,19 @@ def validate_cache_path(spec: CacheSpec) -> str | None:
     return None
 
 
-def discover_caches(**kwargs) -> CacheDiscovery:
-    """Return existing caches that passed validation, and those that did not."""
+def discover_caches(*, tools: Iterable[str] = (), **kwargs) -> CacheDiscovery:
+    """Return existing caches that passed validation, and those that did not.
 
+    When *tools* is given (case-insensitive), other caches are skipped before
+    they are validated or sized, since sizing a large cache is slow.
+    """
+
+    wanted = {tool.casefold() for tool in tools}
     entries: list[CacheEntry] = []
     rejected: list[RejectedCache] = []
     for spec in cache_specs(**kwargs):
+        if wanted and spec.tool.casefold() not in wanted:
+            continue
         try:
             if not os.path.lexists(spec.path):
                 continue
@@ -277,13 +284,6 @@ def discover_caches(**kwargs) -> CacheDiscovery:
 
 def existing_caches(**kwargs) -> tuple[CacheEntry, ...]:
     return discover_caches(**kwargs).entries
-
-
-def select_caches(entries: Iterable[CacheEntry], tools: Iterable[str]) -> tuple[CacheEntry, ...]:
-    """Filter *entries* to the named tools (case-insensitive)."""
-
-    wanted = {tool.casefold() for tool in tools}
-    return tuple(entry for entry in entries if entry.spec.tool.casefold() in wanted)
 
 
 def clean_caches(entries: Iterable[CacheEntry], *, yes: bool = False) -> CacheCleanResult:

@@ -17,7 +17,6 @@ from .caches import (
     RejectedCache,
     clean_caches,
     discover_caches,
-    select_caches,
 )
 from .cleaner import CleanFailure, CleanResult, CleanSafetyError, clean, parse_selection
 from .config import load_config
@@ -622,10 +621,12 @@ def _handle_caches(args: argparse.Namespace, settings: dict[str, Any]) -> int:
     if settings["yes"] and not tools and not select_all:
         write_line(sys.stderr, "Error: caches --yes needs --tool NAME (repeatable) or --all; nothing was deleted.")
         return EXIT_USAGE
-    discovery = discover_caches(include_maven=getattr(args, "include_maven", False), include_nuget=getattr(args, "include_nuget", False))
+    discovery = discover_caches(
+        tools=tools,
+        include_maven=getattr(args, "include_maven", False),
+        include_nuget=getattr(args, "include_nuget", False),
+    )
     entries = discovery.entries
-    if tools:
-        entries = select_caches(entries, tools)
     colors = Colors(sys.stdout, settings["no_color"])
     if not entries:
         _print_caches(entries, settings, colors, rejected=discovery.rejected)

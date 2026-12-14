@@ -59,6 +59,17 @@ def test_existing_and_clean_caches_only_touch_existing_known_path(tmp_path: Path
     assert not cache.exists()
 
 
+def test_discover_caches_sizes_only_the_selected_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for tool in ("pip", "uv"):
+        (tmp_path / "cache" / tool).mkdir(parents=True)
+    sized: list[Path] = []
+    monkeypatch.setattr("devsweep.caches.path_size", lambda path: sized.append(path) or 0)
+    env = {"HOME": str(tmp_path), "XDG_CACHE_HOME": str(tmp_path / "cache")}
+    discovery = discover_caches(env=env, platform="linux", tools=("PIP",))
+    assert [entry.spec.tool for entry in discovery.entries] == ["pip"]
+    assert sized == [tmp_path / "cache" / "pip"]
+
+
 # --- path validation (ADR 0003) -------------------------------------------
 
 def _linux_env(tmp_path: Path, **extra: str) -> dict[str, str]:
@@ -142,10 +153,18 @@ def _two_caches(tmp_path: Path) -> tuple[CacheEntry, CacheEntry]:
     return entries[0], entries[1]
 
 
+def _fake_discovery(*entries: CacheEntry):
+    def discover(*, tools=(), **_: object) -> CacheDiscovery:
+        wanted = {tool.casefold() for tool in tools}
+        return CacheDiscovery(tuple(e for e in entries if not wanted or e.spec.tool.casefold() in wanted), ())
+
+    return discover
+
+
 def test_caches_yes_without_tool_or_all_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     pip, npm = _two_caches(tmp_path)
     monkeypatch.setattr("devsweep.cli.load_config", lambda: {})
-    monkeypatch.setattr("devsweep.cli.discover_caches", lambda **_: CacheDiscovery((pip, npm), ()))
+    monkeypatch.setattr("devsweep.cli.discover_caches", _fake_discovery(pip, npm))
     assert main(["caches", "--yes"]) == 2
     assert "--tool" in capsys.readouterr().err
     assert pip.spec.path.exists() and npm.spec.path.exists()
@@ -154,7 +173,7 @@ def test_caches_yes_without_tool_or_all_refuses(tmp_path: Path, monkeypatch: pyt
 def test_caches_tool_yes_clears_only_selected_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     pip, npm = _two_caches(tmp_path)
     monkeypatch.setattr("devsweep.cli.load_config", lambda: {})
-    monkeypatch.setattr("devsweep.cli.discover_caches", lambda **_: CacheDiscovery((pip, npm), ()))
+    monkeypatch.setattr("devsweep.cli.discover_caches", _fake_discovery(pip, npm))
     assert main(["caches", "--tool", "pip", "--yes"]) == 0
     assert not pip.spec.path.exists()
     assert npm.spec.path.exists()
@@ -163,7 +182,7 @@ def test_caches_tool_yes_clears_only_selected_tool(tmp_path: Path, monkeypatch: 
 def test_caches_all_yes_clears_every_listed_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     pip, npm = _two_caches(tmp_path)
     monkeypatch.setattr("devsweep.cli.load_config", lambda: {})
-    monkeypatch.setattr("devsweep.cli.discover_caches", lambda **_: CacheDiscovery((pip, npm), ()))
+    monkeypatch.setattr("devsweep.cli.discover_caches", _fake_discovery(pip, npm))
     assert main(["caches", "--all", "--yes"]) == 0
     assert not pip.spec.path.exists()
     assert not npm.spec.path.exists()
