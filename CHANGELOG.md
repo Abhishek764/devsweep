@@ -43,6 +43,8 @@ Safety hardening (Milestone 1). Several defaults are stricter:
   opts in to other mounts.
 - Links inside a target are counted (`internal_links` in JSON) instead of being
   listed one by one as skipped.
+- An `--exclude` or `.devsweepignore` pattern that matches plain files no
+  longer lists each file as skipped; only excluded directories are reported.
 
 ## 0.1.0 - 2026-10-21
 

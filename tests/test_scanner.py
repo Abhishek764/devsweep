@@ -100,6 +100,15 @@ def test_ignore_file_and_cli_excludes_apply(tmp_path: Path) -> None:
     assert len(result.skipped) >= 2
 
 
+def test_exclude_reports_excluded_directories_but_not_plain_files(tmp_path: Path) -> None:
+    write(tmp_path / "app" / "package.json", "{}")
+    write(tmp_path / "app" / ".gitignore", "dist\n")
+    (tmp_path / "app" / "node_modules").mkdir()
+    result = scan(tmp_path, older_than=0, excludes=("app/*",))
+    assert not result.items
+    assert [entry.path.name for entry in result.skipped] == ["node_modules"]
+
+
 def test_project_activity_excludes_target_and_recent_project_is_skipped(tmp_path: Path) -> None:
     write(tmp_path / "package.json", "{}")
     (tmp_path / "node_modules").mkdir()

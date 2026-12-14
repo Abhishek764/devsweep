@@ -173,7 +173,8 @@ def _walk_candidates(
                     child = to_public_path(entry.path)
                     try:
                         if matches(child, root, patterns):
-                            result.skipped.append(Skipped(child, "ignored by pattern"))
+                            if entry.is_dir(follow_symlinks=False):
+                                result.skipped.append(Skipped(child, "ignored by pattern"))
                             continue
                         if entry.is_symlink() or is_reparse_point(child):
                             result.skipped.append(Skipped(child, "symlink or junction skipped"))
