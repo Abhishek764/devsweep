@@ -61,10 +61,6 @@ uv tool install devsweep==X.Y.Z
 uvx --from devsweep==X.Y.Z devsweep --version
 ```
 
-Once a PyPI release greater than 0.2.0 exists, flip `DEFAULT_SOURCE` to
-`"pypi"` in `src/devsweep/updater.py` so `devsweep update` tracks releases
-instead of `main` (ADR 0008).
-
 ## 3. Publish the npm launcher
 
 The launcher pins itself to the matching PyPI version, so publish it **after**
@@ -92,4 +88,3 @@ yarn global add devsweep@X.Y.Z
 - [ ] `pip`/`uv` install the new version from PyPI.
 - [ ] `npm`/`pnpm` install the new launcher and it runs.
 - [ ] `CHANGELOG.md` moved the entry from *Unreleased* to the new version.
-- [ ] If this is the first release > 0.2.0, `DEFAULT_SOURCE` is now `"pypi"`.

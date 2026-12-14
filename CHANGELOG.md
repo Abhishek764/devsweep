@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `devsweep update` installs the latest release from PyPI by default;
+  `--source github` still installs the development version from `main`.
+
 ## 0.3.0 - 2026-12-14
 
 New:
