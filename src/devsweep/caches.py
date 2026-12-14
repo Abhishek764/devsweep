@@ -9,11 +9,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .platform_utils import (
+    TargetChangedError,
     is_dangerous_root,
     is_strict_descendant,
     is_symlink_or_reparse,
     path_key,
-    safe_rmtree,
+    remove_tree_beneath,
     to_extended_path,
 )
 from .sizes import path_size
@@ -301,10 +302,16 @@ def clean_caches(entries: Iterable[CacheEntry], *, yes: bool = False) -> CacheCl
             if reason:
                 failures.append(CacheFailure(path, reason))
                 continue
+            info = os.stat(to_extended_path(path), follow_symlinks=False)
             before = path_size(path)
-            safe_rmtree(to_extended_path(path))
+            # Walk down from the validated base so its fixed components are
+            # covered too; a user-chosen location has no tail below a base.
+            root = entry.spec.base if entry.spec.base is not None and entry.spec.tail else path.parent
+            remove_tree_beneath(root, path, (info.st_dev, info.st_ino))
             after = path_size(path) if path.exists() else 0
             deleted.append(CacheEntry(entry.spec, max(0, before - after)))
-        except (OSError, PermissionError) as exc:
+        except TargetChangedError:
+            failures.append(CacheFailure(path, "cache changed after validation"))
+        except OSError as exc:
             failures.append(CacheFailure(path, str(exc) or exc.__class__.__name__))
     return CacheCleanResult(deleted, failures)

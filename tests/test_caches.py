@@ -202,3 +202,33 @@ def test_caches_unknown_tool_is_rejected_before_any_discovery(monkeypatch: pytes
     assert main(["caches", "--tool", "nonsense"]) == 2
     err = capsys.readouterr().err
     assert "nonsense" in err and "pip" in err
+
+
+def test_cache_parent_swapped_for_a_link_after_validation_deletes_nothing_outside(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import shutil
+
+    from devsweep import caches
+
+    base = tmp_path / "local"
+    path = base / "pip" / "Cache"
+    path.mkdir(parents=True)
+    (path / "blob").write_bytes(b"x")
+    outside = tmp_path / "outside"
+    (outside / "Cache").mkdir(parents=True)
+    (outside / "Cache" / "keep.txt").write_text("keep", encoding="utf-8")
+    spec = CacheSpec("pip", path, "", base=base, tail=("pip", "Cache"), home=tmp_path / "home", env_base=True)
+    real_remove = caches.remove_tree_beneath
+
+    def swap_then_remove(root: Path, target: Path, expected: tuple[int, int]) -> None:
+        shutil.rmtree(base / "pip")
+        if not try_create_symlink(base / "pip", outside, target_is_directory=True):
+            pytest.skip("directory links are unavailable")
+        real_remove(root, target, expected)
+
+    monkeypatch.setattr("devsweep.caches.remove_tree_beneath", swap_then_remove)
+    result = clean_caches([CacheEntry(spec, 1)], yes=True)
+    assert result.deleted == []
+    assert result.failures[0].reason == "cache changed after validation"
+    assert (outside / "Cache" / "keep.txt").exists()

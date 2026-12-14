@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-14.
 
-- **Deletion race (Windows):** On Linux and macOS, deletion runs through directory handles opened without following links from the scan root down (ADR 0009), so replacing a path after validation cannot redirect it. Windows re-checks every component and the target identity immediately before `rmtree`; a concurrent adversary can still win that remaining window (#11).
+- **Deletion race (Windows):** On Linux and macOS, deletion runs through directory handles opened without following links from the scan root down (ADR 0009), so replacing a path after validation cannot redirect it. Windows re-checks every component and the target identity immediately before `rmtree`; a concurrent adversary can still win that remaining window (#11). Global cache deletion uses the same mechanism, walking down from the cache's validated base directory.
 - **Filesystem identity:** Target identity and the filesystem boundary rely on `st_dev`/`st_ino`. Some filesystems (certain FUSE, overlay and network mounts) report unstable or shared values; the boundary then over-skips or cannot tell mounts apart.
 - **Protected data:** Targets containing `.git`, the active Python environment or the current directory are refused. Databases or other persistent data inside a recognized target are **not** detected by content (#10 remainder).
 - **Global caches:** Validation checks location, not content: a directory at the expected path is assumed to be that tool's cache. Removal uses `rmtree`, not the tool's own command. A cache base that is itself a symlink or junction (e.g. relocated `~/.cache`) is refused; set the `XDG_*`/`LOCALAPPDATA` variable to the real directory instead.
