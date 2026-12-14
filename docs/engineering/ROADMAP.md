@@ -53,6 +53,6 @@ Interactive TUI, move-to-trash with recovery log (#36), GUI after the scan/plan 
 
 ## Still open from earlier P0/P1 lists
 
-- #11 deletion race: fd-relative deletion (`os.open` + `dir_fd`) on POSIX and handle-based checks on Windows need their own ADR.
-- #10 remainder: database/persistent-data content detection.
+- #11 deletion race: closed on POSIX by handle-relative deletion (ADR 0009); a handle-based Windows implementation remains.
+- #10: database and backup content detection and `protect` paths implemented (ADR 0010); other engines need fixtures first.
 - #9, #14, #15–#17, #19–#23, #28–#32: verify individually before changing behavior.
