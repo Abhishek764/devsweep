@@ -27,7 +27,7 @@ def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print(__doc__, file=sys.stderr)
         return 2
-    wheels = sorted(Path(argv[1]).glob("devsweep-*.whl"))
+    wheels = sorted(Path(argv[1]).glob("devsweep_tool-*.whl"))
     if len(wheels) != 1:
         print(f"expected exactly one devsweep wheel in {argv[1]}, found {len(wheels)}", file=sys.stderr)
         return 2
