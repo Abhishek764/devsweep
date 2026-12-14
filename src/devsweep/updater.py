@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 REPOSITORY = "git+https://github.com/abhishek764/devsweep"
-PYPI_PACKAGE = "devsweep"
+PYPI_PACKAGE = "devsweep-tool"
 SOURCES = ("github", "pypi")
 # GitHub stays the default until a release newer than PyPI 0.2.0 exists
 # (ADR 0005, ADR 0008).  Switch this to "pypi" in the release that publishes.
