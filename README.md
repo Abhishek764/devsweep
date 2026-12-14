@@ -75,8 +75,9 @@ devsweep update
 ```
 
 The update command uses `pipx`, `uv`, or the active Python environment and
-fetches the official GitHub source. Package-manager download progress is
-shown when supported.
+installs the latest release from PyPI. `devsweep update --source github`
+installs the current development version from GitHub `main` instead.
+Package-manager download progress is shown when supported.
 
 ### Linux installer
 

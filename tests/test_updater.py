@@ -33,7 +33,7 @@ def test_pypi_source_installs_the_released_package(monkeypatch) -> None:
 
 def test_pip_uses_user_only_outside_a_virtualenv(monkeypatch) -> None:
     monkeypatch.setattr(updater, "_in_virtualenv", lambda: False)
-    [pip] = updater._commands(lambda name: None)
+    [pip] = updater._commands(lambda name: None, source="github")
     assert "--user" in pip
     assert pip[-1] == updater.REPOSITORY
 
@@ -43,3 +43,9 @@ def test_unknown_source_is_rejected() -> None:
 
     with pytest.raises(updater.UpdateError):
         updater._commands(lambda name: None, source="ftp")
+
+
+def test_update_installs_the_released_pypi_package_by_default(monkeypatch) -> None:
+    monkeypatch.setattr(updater, "_in_virtualenv", lambda: True)
+    [pip] = updater._commands(lambda name: None)
+    assert pip[-1] == "devsweep"

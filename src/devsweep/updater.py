@@ -11,9 +11,9 @@ from pathlib import Path
 REPOSITORY = "git+https://github.com/abhishek764/devsweep"
 PYPI_PACKAGE = "devsweep"
 SOURCES = ("github", "pypi")
-# GitHub stays the default until a release newer than PyPI 0.2.0 exists
-# (ADR 0005, ADR 0008).  Switch this to "pypi" in the release that publishes.
-DEFAULT_SOURCE = "github"
+# Releases come from PyPI; "github" installs the development head of main
+# (ADR 0008).
+DEFAULT_SOURCE = "pypi"
 
 
 class UpdateError(RuntimeError):
